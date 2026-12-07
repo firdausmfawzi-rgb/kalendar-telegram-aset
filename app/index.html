@@ -6,96 +6,145 @@
 <title>Calendar &amp; Task</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* VOICE: tenang, seperti aplikasi Telegram sendiri. IDEA: diari meja, satu bulan satu halaman.
-   PICTURE: grid bulan dengan titik event/task. COLOUR: tema Telegram pengguna; biru = event, jingga = task, merah = lewat.
-   TYPE: fon sistem Telegram. LAYOUT: tab atas, grid, senarai hari; borang naik dari bawah. */
+/* VOICE: tenang dan teratur, seperti aplikasi Telegram sendiri. IDEA: diari meja; halaman pertama ialah "hari ini".
+   PICTURE: kad Seterusnya + garis masa hari ini; grid bulan; senarai task berkumpulan.
+   COLOUR: tema Telegram pengguna; biru = event, jingga = task, merah = lewat; warna kategori pada jalur kiri.
+   TYPE: fon sistem Telegram, empat saiz. LAYOUT: tiga tab atas, kad bertindan, borang dalam kumpulan seperti tetapan iOS. */
 :root{
-  --bg:var(--tg-theme-secondary-bg-color,#f1f2f6);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));
+  --bg:var(--tg-theme-secondary-bg-color,#eff1f5);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));
   --ink:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#7d8590);--acc:var(--tg-theme-button-color,#2a88d8);
   --acc-ink:var(--tg-theme-button-text-color,#fff);--link:var(--tg-theme-link-color,#2a88d8);--red:var(--tg-theme-destructive-text-color,#e5484d);
-  --sep:var(--tg-theme-section-separator-color,rgba(127,127,127,.18));--task:#f08c00;
+  --sep:var(--tg-theme-section-separator-color,rgba(127,127,127,.18));--task:#f08c00;--soft:color-mix(in srgb,var(--acc) 12%,transparent);
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 8px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;gap:3px;max-width:640px;margin:0 auto}
-.tabs button{border:0;background:none;padding:9px;border-radius:9px;font-weight:600;color:var(--hint)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 6px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:12px;padding:3px;gap:3px;max-width:640px;margin:0 auto}
+.tabs button{border:0;background:none;padding:9px 4px;border-radius:9px;font-weight:600;font-size:15px;color:var(--hint);white-space:nowrap}
 .tabs button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
 .bar{height:2px;margin:6px auto 0;max-width:640px;border-radius:2px;background:var(--acc);opacity:0;transition:opacity .2s}
 .busy .bar{opacity:1;animation:pulse 1s infinite alternate}
 @keyframes pulse{from{opacity:.25}to{opacity:1}}
-main{padding:0 12px 96px;max-width:640px;margin:0 auto}
+main{padding:4px 12px 100px;max-width:640px;margin:0 auto}
 .card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
-.mhead{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+h2{font-size:13px;margin:0 6px 6px;color:var(--hint);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+h2 small{font-weight:500;font-size:13px}
+.sec{margin:18px 6px 6px;font-size:13px;color:var(--hint);font-weight:600}
+/* Hari ini */
+.hero h1{margin:2px 4px 2px;font-size:24px;line-height:1.15}
+.hero p{margin:0 4px 12px;color:var(--hint);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{border:0;background:var(--bg);border-radius:12px;padding:10px 8px;text-align:left}
+.stat b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--hint)}
+.stat.e b{color:var(--acc)}.stat.t b{color:var(--task)}.stat.l b{color:var(--red)}
+.stat.zero b{color:var(--hint)}
+.next{display:flex;gap:12px;align-items:center;border:0;width:100%;text-align:left;background:var(--soft);border-radius:14px;padding:14px;margin-bottom:12px}
+.next .when{flex:none;text-align:center;min-width:64px}
+.next .when b{display:block;font-size:20px;color:var(--acc);white-space:nowrap}
+.next .when span{font-size:12px;color:var(--hint)}
+.next .what{flex:1}
+.next .what .lbl2{font-size:12px;font-weight:600;color:var(--acc);text-transform:none}
+.next .what .ttl{font-size:17px;font-weight:600}
+.nowline{display:flex;align-items:center;gap:8px;color:var(--red);font-size:12px;font-weight:600;margin:4px 6px}
+.nowline::after{content:"";flex:1;height:1.5px;background:var(--red);border-radius:1px}
+.past{opacity:.5}
+.mini{display:flex;gap:10px;padding:7px 6px;font-size:15px;border:0;background:none;width:100%;text-align:left;align-items:baseline}
+.mini .time{width:62px;font-size:14px}
+.dayhead{font-size:13px;font-weight:600;margin:10px 6px 2px;color:var(--ink)}
+.dayhead:first-child{margin-top:0}
+/* Kalendar */
+.mhead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .mhead h1{flex:1;margin:0 4px;font-size:20px;line-height:1.1}
 .ib{border:0;background:none;width:44px;height:44px;border-radius:10px;font-size:22px;color:var(--link);flex:none}
-.ib:active,.row:active{background:var(--sep)}
+.ib:active,.row:active,.mini:active{background:var(--sep)}
 .chip-btn{border:1px solid var(--sep);background:none;border-radius:999px;padding:6px 12px;font-size:14px;color:var(--link);flex:none}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;touch-action:pan-y}
 .dow{font-size:12px;color:var(--hint);padding:4px 0}
-.day{border:0;background:none;min-height:48px;border-radius:10px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
-.day .n{width:32px;height:32px;line-height:32px;border-radius:50%;font-size:15px}
+.dow.we{color:var(--red);opacity:.8}
+.day{border:0;background:none;min-height:50px;border-radius:10px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.day .n{width:34px;height:34px;line-height:34px;border-radius:50%;font-size:15px;font-variant-numeric:tabular-nums}
 .day.today .n{color:var(--acc);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--acc)}
-.day.sel .n{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.day.sel .n{background:var(--acc);color:var(--acc-ink);font-weight:700;box-shadow:none}
+.day.before .n{color:var(--hint)}
 .day.out{visibility:hidden}
 .dots{display:flex;gap:3px;height:6px}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
 .dots i.t{background:var(--task)}.dots i.late{background:var(--red)}
-h2{font-size:14px;margin:2px 6px 6px;color:var(--hint);font-weight:600}
+.legend{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--hint);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--acc)}
+.legend i.t{background:var(--task)}.legend i.l{background:var(--red)}
+/* Baris */
 .row{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-radius:10px;border:0;background:none;width:100%;text-align:left}
-.row+.row{border-top:1px solid var(--sep);border-radius:0}
-.time{flex:none;width:58px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;font-size:15px}
+.row+.row,.row+.mini,.mini+.mini{border-top:1px solid var(--sep);border-radius:0}
+.time{flex:none;width:62px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;font-size:15px}
+.time small{display:block;font-weight:400;font-size:12px;color:var(--hint)}
 .mark{flex:none;width:4px;align-self:stretch;border-radius:2px;background:var(--acc)}
-.body{flex:1;display:block}
+.body{flex:1;display:block;border:0;background:none;text-align:left;padding:0}
 .ttl{font-weight:500;overflow-wrap:anywhere}
-.sub{font-size:13px;color:var(--hint);overflow-wrap:anywhere}
-.late .sub{color:var(--red)}
+.sub{display:block;font-size:13px;color:var(--hint);overflow-wrap:anywhere;margin-top:1px}
+.late .sub .lt{color:var(--red);font-weight:600}
 .done .ttl{text-decoration:line-through;color:var(--hint)}
-.chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--task);background:none;padding:0;color:#fff;font-size:15px;line-height:24px;margin-top:-2px}
-.done .chk{background:var(--task)}
+.chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--task);background:none;padding:0;color:#fff;font-size:15px;line-height:24px;margin-top:-1px}
+.late .chk{border-color:var(--red)}
+.done .chk{background:var(--task);border-color:var(--task)}
 .pri{color:var(--red);font-weight:700}
-.empty{color:var(--hint);padding:10px 6px;font-size:15px}
-.adds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.btn{border:0;border-radius:12px;padding:12px;font-weight:600;background:var(--acc);color:var(--acc-ink);min-height:46px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:999px;line-height:18px;color:#fff;vertical-align:1px}
+.empty{color:var(--hint);padding:12px 6px;font-size:15px;text-align:center}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{border:0;border-radius:12px;padding:12px;font-weight:600;background:var(--acc);color:var(--acc-ink);min-height:48px;width:100%}
 .btn.soft{background:var(--bg);color:var(--link)}
-.btn.red{background:none;color:var(--red);border:1px solid var(--red)}
+.btn.red{background:none;color:var(--red)}
+.search{position:relative;margin-bottom:12px}
+.search input{width:100%;border:0;background:var(--card);border-radius:12px;padding:12px 12px 12px 38px;font-size:16px;outline:none}.search input::placeholder{color:var(--hint)}
+.search::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.6}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:var(--acc-ink);font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:6}
+/* Borang */
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.38);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
-.panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 12px calc(16px + env(safe-area-inset-bottom))}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 12px calc(16px + env(safe-area-inset-bottom))}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--sep);margin:0 auto 8px}
 @media (prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
-.ph{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .ph h3{flex:1;margin:0 4px;font-size:18px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px}
 .seg button{border:0;background:none;padding:9px;border-radius:9px;font-weight:600;color:var(--hint)}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
-label,.lbl{display:block;font-size:13px;color:var(--hint);margin:0 4px 4px}
-.f{margin-bottom:12px}
-input,select{width:100%;border:0;background:var(--card);border-radius:12px;padding:12px;font-size:16px;min-height:46px;outline:none;appearance:none;-webkit-appearance:none}
-select{background-image:linear-gradient(45deg,transparent 50%,var(--hint) 50%),linear-gradient(135deg,var(--hint) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.grp{background:var(--card);border-radius:14px;padding:4px 12px;margin-bottom:6px}
+.fld{display:flex;align-items:center;gap:10px;padding:6px 0;min-height:50px}
+.fld+.fld{border-top:1px solid var(--sep)}
+.fld>label,.fld>.lbl{flex:none;width:92px;font-size:15px;color:var(--ink)}
+.fld input,.fld select{flex:1;border:0;background:none;padding:8px 0;font-size:16px;min-height:40px;outline:none;text-align:right;appearance:none;-webkit-appearance:none}
+.fld input::placeholder{color:var(--hint)}
+.fld.ttlf input{text-align:left;font-size:18px;font-weight:600}
+.fld.col{flex-direction:column;align-items:stretch;gap:8px;padding:10px 0}
+.fld.col>.lbl{width:auto}
+.fld select{color:var(--link);padding-right:2px}
+.gnote{font-size:13px;color:var(--hint);margin:4px 12px 14px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input:disabled,select:disabled{opacity:.55}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+input:disabled,select:disabled{opacity:.5}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{border:1px solid var(--sep);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;min-height:40px}
+.chips button{border:1px solid var(--sep);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px;min-height:38px}
 .chips button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
-.note{font-size:13px;color:var(--hint);margin:6px 4px 0}
-.actions{display:grid;gap:8px;margin-top:16px}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;display:none}
+.chips.quick button{background:var(--bg);border-color:transparent;color:var(--link)}
+.chips.quick button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.actions{display:grid;gap:8px;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;display:none;text-align:center}
 .toast.on{display:block}
 .gate{text-align:center;padding:48px 16px;color:var(--hint)}
 .gate b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
-.demo{font-size:12px;color:var(--hint);text-align:center;margin:0 0 10px}
+.demo{font-size:12px;color:var(--hint);text-align:center;margin:2px 0 10px}
 </style>
 </head>
 <body>
 <div class="top">
   <div class="tabs">
-    <button id="tCal" aria-pressed="true">📅 Kalendar</button>
-    <button id="tTask" aria-pressed="false">📝 Task</button>
+    <button id="tHome" data-tab="home" aria-pressed="true">Hari ini</button>
+    <button id="tCal" data-tab="cal" aria-pressed="false">Kalendar</button>
+    <button id="tTask" data-tab="task" aria-pressed="false">Task</button>
   </div>
   <div class="bar"></div>
 </div>
@@ -108,36 +157,55 @@ input:disabled,select:disabled{opacity:.55}
 const API = 'https://script.google.com/macros/s/AKfycbwd6_CcWXLuBIwZ5D4rTla2hEuPlUMbNQbU-DzpCuKCJ16ZDt7BwbP11-IkKpw5dl5h/exec?app=1';
 const tg = window.Telegram && window.Telegram.WebApp;
 const demo = /[?&]demo\b/.test(location.search);
+const inTg = !!(tg && tg.initData);
 const MON = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
 const DOW = ['Isn','Sel','Rab','Kha','Jum','Sab','Ahd'];
 const DAYF = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 const REM = [[1440,'1 hari'],[120,'2 jam'],[60,'1 jam'],[30,'30 min'],[15,'15 min'],[0,'Tepat masa']];
-const REP = [['none','Tiada'],['daily','Setiap hari'],['weekly','Setiap minggu'],['monthly','Setiap bulan'],['yearly','Setiap tahun'],['weekdays','Hari bekerja (Isn–Jum)']];
+const REP = [['none','Tiada'],['daily','Setiap hari'],['weekly','Setiap minggu'],['monthly','Setiap bulan'],['yearly','Setiap tahun'],['weekdays','Hari bekerja']];
+const TAGC = ['#2a88d8','#2fa36b','#d9534f','#b8860b','#8e5bd8','#e07b39','#4a8f9a'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
 const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parse = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const plus = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return key(d); };
 const nice = k => { const d = parse(k); return DAYF[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]; };
-const short = k => { const d = parse(k); return d.getDate() + ' ' + MON[d.getMonth()].slice(0, 3); };
+const short = k => { const d = parse(k); return ['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()].slice(0, 3); };
 const t12 = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const s = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return h + ':' + pad(m) + s; };
 const remLabel = n => { const f = REM.find(r => r[0] === n); if (f) return f[1]; return n % 1440 === 0 ? n / 1440 + ' hari' : n % 60 === 0 ? n / 60 + ' jam' : n + ' min'; };
+const tagColor = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAGC[h % TAGC.length]; };
+const tagHtml = t => t ? '<span class="tag" style="background:' + tagColor(t) + '">#' + esc(t) + '</span>' : '';
+const mins = t => { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; };
+const dur = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'j' + (m % 60 ? ' ' + m % 60 + 'm' : '');
 
 const now0 = new Date();
-const st = { tab: 'cal', y: now0.getFullYear(), m: now0.getMonth(), sel: key(now0), data: null, ed: null, delArm: false };
+const st = { tab: 'home', y: now0.getFullYear(), m: now0.getMonth(), sel: key(now0), data: null, ed: null, delArm: false, q: '' };
 
-if (tg) { tg.ready(); tg.expand(); tg.BackButton.onClick(() => closeEd()); }
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
+  tg.BackButton.onClick(() => closeEd());
+  tg.MainButton.onClick(() => save());
+}
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); }
 function haptic(kind) { try { tg && tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
-function range() { return { from: key(new Date(st.y, st.m, 1)), to: key(new Date(st.y, st.m + 1, 1)) }; }
+function tap() { try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {} }
+function todayKey() { return st.data ? st.data.today : key(now0); }
+// Julat data: bulan kalendar; untuk "Hari ini", bulan semasa + 8 hari ke depan
+function range() {
+  if (st.tab === 'home') { const t = key(new Date()), a = key(new Date(now0.getFullYear(), now0.getMonth(), 1)), b = key(new Date(now0.getFullYear(), now0.getMonth() + 1, 1)), c = plus(t, 8); return { from: a, to: b > c ? b : c }; }
+  return { from: key(new Date(st.y, st.m, 1)), to: key(new Date(st.y, st.m + 1, 1)) };
+}
+function covers() { const r = range(), d = st.data; return d && d.from <= r.from && d.to >= r.to; }
 
 async function api(op, extra) {
   const body = Object.assign({ op: op }, range(), extra || {});
   document.body.classList.add('busy');
   try {
     if (demo) return await demoApi(body);
-    if (!tg || !tg.initData) throw new Error('gate');
+    if (!inTg) throw new Error('gate');
     body.initData = tg.initData;
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     const j = await r.json();
@@ -158,61 +226,112 @@ function gate() {
   $('main').innerHTML = '<div class="gate"><b>Buka melalui bot</b>Dashboard ini hanya berfungsi bila dibuka dari butang 📊 dalam bot Calendar &amp; Task. Taip /dashboard dalam bot.</div>';
 }
 
-// ---------- Paparan ----------
-function late(t, d) { return !t.done && !!t.date && (t.date < d.today || (t.date === d.today && !!t.time && t.time < d.now)); }
+// ---------- Data pembantu ----------
+function late(t) { const d = st.data; return !t.done && !!t.date && (t.date < d.today || (t.date === d.today && !!t.time && t.time < d.now)); }
 function eventsOn(k) { return st.data.events.filter(e => e.on.indexOf(k) >= 0).sort((a, b) => a.time < b.time ? -1 : 1); }
 function tasksOn(k) { return st.data.tasks.filter(t => t.date === k).sort((a, b) => (a.done - b.done) || ((a.time || '99') < (b.time || '99') ? -1 : 1)); }
-function evRow(e) {
-  const sub = [e.location && '📍 ' + esc(e.location), e.repeat !== 'none' && '🔁 ' + esc(e.repeatLabel), e.tag && '#' + esc(e.tag), e.gcal && '📆 Google Calendar'].filter(Boolean).join(' · ');
-  return '<button class="row" data-ev="' + esc(e.id) + '"><span class="time">' + esc(t12(e.time)) + '</span><span class="mark"></span><span class="body"><span class="ttl">' + esc(e.title) + '</span>' + (sub ? '<span class="sub" style="display:block">' + sub + '</span>' : '') + '</span></button>';
+function nowHM() { const n = new Date(); return pad(n.getHours()) + ':' + pad(n.getMinutes()); }
+
+// ---------- Baris ----------
+function evRow(e, opt) {
+  opt = opt || {};
+  const sub = [e.location && '📍 ' + esc(e.location), e.repeat !== 'none' && '🔁 ' + esc(e.repeatLabel), e.gcal && '📆 Google', tagHtml(e.tag)].filter(Boolean).join(' · ');
+  const past = opt.today && e.time < nowHM();
+  return '<button class="row' + (past ? ' past' : '') + '" data-ev="' + esc(e.id) + '"><span class="time">' + esc(t12(e.time)) + '</span><span class="mark" style="background:' + (e.tag ? tagColor(e.tag) : 'var(--acc)') + '"></span><span class="body"><span class="ttl">' + esc(e.title) + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</span></button>';
 }
 function tkRow(t, withDate) {
-  const d = st.data, lt = late(t, d), cl = t.checklist.length ? '☑️ ' + t.checklist.filter(c => c.d).length + '/' + t.checklist.length : '';
-  const when = (withDate && t.date ? short(t.date) + (t.time ? ', ' : '') : '') + (t.time ? t12(t.time) : '');
-  const sub = [lt && '⚠️ Lewat', when && esc(when), t.repeat !== 'none' && '🔁 ' + esc(t.repeatLabel), t.tag && '#' + esc(t.tag), cl].filter(Boolean).join(' · ');
+  const lt = late(t), cl = t.checklist.length ? '☑️ ' + t.checklist.filter(c => c.d).length + '/' + t.checklist.length : '';
+  const when = (withDate && t.date ? (t.date === st.data.today ? 'Hari ini' : t.date === plus(st.data.today, 1) ? 'Esok' : short(t.date)) + (t.time ? ', ' : '') : '') + (t.time ? t12(t.time) : '');
+  const sub = [lt && '<span class="lt">Lewat</span>', when && esc(when), t.repeat !== 'none' && '🔁 ' + esc(t.repeatLabel), cl, tagHtml(t.tag)].filter(Boolean).join(' · ');
   return '<div class="row' + (t.done ? ' done' : '') + (lt ? ' late' : '') + '"><button class="chk" data-done="' + esc(t.id) + '" aria-label="' + (t.done ? 'Buka semula ' : 'Tanda siap ') + esc(t.title) + '">' + (t.done ? '✓' : '') + '</button>' +
-    '<button class="body" style="border:0;background:none;text-align:left;padding:0" data-tk="' + esc(t.id) + '"><span class="ttl">' + (t.priority === 'tinggi' ? '<span class="pri">! </span>' : '') + esc(t.title) + '</span>' + (sub ? '<span class="sub" style="display:block">' + sub + '</span>' : '') + '</button></div>';
+    '<button class="body" data-tk="' + esc(t.id) + '"><span class="ttl">' + (t.priority === 'tinggi' ? '<span class="pri">! </span>' : '') + esc(t.title) + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</button></div>';
 }
+function miniRow(i) {
+  return '<button class="mini" data-' + (i.k === 'E' ? 'ev' : 'tk') + '="' + esc(i.o.id) + '"><span class="time" style="color:' + (i.k === 'E' ? 'var(--acc)' : 'var(--task)') + '">' + (i.o.time ? esc(t12(i.o.time)) : '—') + '</span><span class="ttl">' + esc(i.o.title) + '</span></button>';
+}
+
+// ---------- Paparan ----------
 function render() {
   if (!st.data) return;
-  $('tCal').setAttribute('aria-pressed', st.tab === 'cal');
-  $('tTask').setAttribute('aria-pressed', st.tab === 'task');
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === st.tab));
   $('fab').hidden = false;
-  $('main').innerHTML = (demo ? '<p class="demo">Mod contoh: data rekaan, tiada yang disimpan ke bot.</p>' : '') + (st.tab === 'cal' ? calHtml() : taskHtml());
+  const v = st.tab === 'home' ? homeHtml() : st.tab === 'cal' ? calHtml() : taskHtml();
+  $('main').innerHTML = (demo ? '<p class="demo">Mod contoh: data rekaan, tiada yang disimpan ke bot.</p>' : '') + v;
+}
+function homeHtml() {
+  const d = st.data, T = d.today, hm = nowHM(), evs = eventsOn(T), tks = d.tasks.filter(t => !t.done && t.date === T);
+  const lates = d.tasks.filter(late).sort((a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1);
+  const todo = tks.filter(t => !late(t));
+  // Seterusnya: event pertama selepas sekarang, hari ini atau esok
+  let nx = evs.find(e => e.time >= hm), nxDay = T;
+  if (!nx) { nx = eventsOn(plus(T, 1))[0]; nxDay = plus(T, 1); }
+  let next = '';
+  if (nx) {
+    const left = nxDay === T ? mins(nx.time) - mins(hm) : null;
+    next = '<button class="next" data-ev="' + esc(nx.id) + '"><span class="when"><b>' + esc(t12(nx.time)) + '</b><span>' + (left === null ? 'Esok' : left <= 0 ? 'Sekarang' : 'dalam ' + dur(left)) + '</span></span>' +
+      '<span class="what"><span class="lbl2">Seterusnya</span><span class="ttl" style="display:block">' + esc(nx.title) + '</span>' + (nx.location ? '<span class="sub">📍 ' + esc(nx.location) + '</span>' : '') + '</span></button>';
+  }
+  const stat = (cls, n, lbl, go) => '<button class="stat ' + cls + (n ? '' : ' zero') + '" data-go="' + go + '"><b>' + n + '</b><span>' + lbl + '</span></button>';
+  let html = '<div class="card hero"><h1>' + nice(T) + '</h1><p>' + (evs.length || tks.length || lates.length ? 'Ringkasan hari anda' : 'Tiada apa dijadualkan hari ini') + '</p><div class="stats">' +
+    stat('e', evs.length, 'event hari ini', 'cal') + stat('t', tks.length, 'task hari ini', 'task') + stat('l', lates.length, 'task lewat', 'task') + '</div></div>' + next;
+  // Garis masa hari ini: event + task bermasa, dengan garis "Sekarang"
+  const tl = evs.map(e => ({ t: e.time, h: evRow(e, { today: true }) })).concat(todo.filter(t => t.time).map(t => ({ t: t.time, h: tkRow(t, false) }))).sort((a, b) => a.t < b.t ? -1 : 1);
+  let line = '', drawn = false;
+  tl.forEach(x => { if (!drawn && x.t >= hm) { line += '<div class="nowline">Sekarang ' + esc(t12(hm)) + '</div>'; drawn = true; } line += x.h; });
+  if (tl.length && !drawn) line += '<div class="nowline">Sekarang ' + esc(t12(hm)) + '</div>';
+  html += '<div class="sec">Jadual hari ini</div><div class="card">' + (line || '<div class="empty">Tiada event bermasa hari ini.</div>') + '</div>';
+  const notime = todo.filter(t => !t.time);
+  if (lates.length || notime.length) html += '<div class="sec">Perlu dibuat</div><div class="card">' + lates.map(t => tkRow(t, true)).join('') + notime.map(t => tkRow(t, false)).join('') + '</div>';
+  // 7 hari seterusnya, ringkas
+  let up = '';
+  for (let i = 1; i <= 7; i++) {
+    const k = plus(T, i), it = eventsOn(k).map(o => ({ k: 'E', o: o })).concat(tasksOn(k).filter(t => !t.done).map(o => ({ k: 'T', o: o })));
+    if (!it.length) continue;
+    it.sort((a, b) => (a.o.time || '99') < (b.o.time || '99') ? -1 : 1);
+    up += '<div class="dayhead">' + (i === 1 ? 'Esok · ' : '') + short(k) + '</div>' + it.map(miniRow).join('');
+  }
+  html += '<div class="sec">7 hari akan datang</div><div class="card">' + (up || '<div class="empty">Kosong. Masa untuk rancang sesuatu?</div>') + '</div>';
+  return html;
 }
 function calHtml() {
   const d = st.data, first = new Date(st.y, st.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(st.y, st.m + 1, 0).getDate();
-  let g = DOW.map(x => '<div class="dow">' + x + '</div>').join('');
+  let g = DOW.map((x, i) => '<div class="dow' + (i > 4 ? ' we' : '') + '">' + x + '</div>').join('');
   for (let i = 0; i < lead; i++) g += '<div class="day out"></div>';
   for (let n = 1; n <= days; n++) {
     const k = key(new Date(st.y, st.m, n)), ev = eventsOn(k).length, tk = d.tasks.filter(t => t.date === k && !t.done);
-    const dots = (ev ? '<i></i>' : '') + (tk.length ? '<i class="t' + (tk.some(t => late(t, d)) ? ' late' : '') + '"></i>' : '');
-    g += '<button class="day' + (k === d.today ? ' today' : '') + (k === st.sel ? ' sel' : '') + '" data-day="' + k + '" aria-label="' + nice(k) + (ev ? ', ' + ev + ' event' : '') + (tk.length ? ', ' + tk.length + ' task' : '') + '"><span class="n">' + n + '</span><span class="dots">' + dots + '</span></button>';
+    const dots = (ev ? '<i></i>' : '') + (tk.length ? '<i class="t' + (tk.some(late) ? ' late' : '') + '"></i>' : '');
+    g += '<button class="day' + (k === d.today ? ' today' : '') + (k === st.sel ? ' sel' : '') + (k < d.today ? ' before' : '') + '" data-day="' + k + '" aria-label="' + nice(k) + (ev ? ', ' + ev + ' event' : '') + (tk.length ? ', ' + tk.length + ' task' : '') + '"><span class="n">' + n + '</span><span class="dots">' + dots + '</span></button>';
   }
   const sel = st.sel.slice(0, 7) === key(first).slice(0, 7) ? st.sel : null;
   let list = '';
   if (sel) {
     const evs = eventsOn(sel), tks = tasksOn(sel);
-    list = '<div class="card"><h2>' + nice(sel) + (sel === d.today ? ' · Hari ini' : '') + '</h2>' +
-      (evs.length || tks.length ? evs.map(evRow).join('') + tks.map(t => tkRow(t, false)).join('') : '<div class="empty">Tiada event atau task.</div>') +
+    list = '<div class="sec">' + nice(sel) + (sel === d.today ? ' · Hari ini' : '') + '</div><div class="card">' +
+      (evs.length ? '<h2>Event <small>' + evs.length + '</small></h2>' + evs.map(e => evRow(e)).join('') : '') +
+      (tks.length ? '<h2 style="margin-top:' + (evs.length ? 12 : 0) + 'px">Task <small>' + tks.length + '</small></h2>' + tks.map(t => tkRow(t, false)).join('') : '') +
+      (evs.length || tks.length ? '' : '<div class="empty">Tiada event atau task.</div>') +
       '<div class="adds"><button class="btn soft" data-new="E">+ Event</button><button class="btn soft" data-new="T">+ Task</button></div></div>';
   }
   const away = st.y !== now0.getFullYear() || st.m !== now0.getMonth() || st.sel !== d.today;
   return '<div class="card"><div class="mhead"><button class="ib" data-mv="-1" aria-label="Bulan sebelum">‹</button><h1>' + MON[st.m] + ' ' + st.y + '</h1>' +
     (away ? '<button class="chip-btn" data-mv="0">Hari ini</button>' : '') +
-    '<button class="ib" data-mv="1" aria-label="Bulan seterusnya">›</button></div><div class="grid">' + g + '</div></div>' + list;
+    '<button class="ib" data-mv="1" aria-label="Bulan seterusnya">›</button></div><div class="grid" id="grid">' + g + '</div>' +
+    '<div class="legend"><span><i></i>Event</span><span><i class="t"></i>Task</span><span><i class="l"></i>Lewat</span></div></div>' + list;
 }
 function taskHtml() {
-  const d = st.data, open = d.tasks.filter(t => !t.done), by = (a, b) => (a.date + (a.time || '99')) < (b.date + (b.time || '99')) ? -1 : 1;
+  const d = st.data, q = st.q.trim().toLowerCase();
+  const match = t => !q || (t.title + ' #' + t.tag).toLowerCase().indexOf(q) >= 0;
+  const open = d.tasks.filter(t => !t.done && match(t)), by = (a, b) => (a.date + (a.time || '99')) < (b.date + (b.time || '99')) ? -1 : 1;
   const groups = [
-    ['⚠️ Lewat', open.filter(t => late(t, d)).sort(by)],
-    ['Hari ini', open.filter(t => t.date === d.today && !late(t, d)).sort(by)],
+    ['Lewat', open.filter(late).sort(by)],
+    ['Hari ini', open.filter(t => t.date === d.today && !late(t)).sort(by)],
     ['Akan datang', open.filter(t => t.date > d.today).sort(by)],
     ['Tiada tarikh', open.filter(t => !t.date)],
-    ['✅ Siap (14 hari lepas)', d.tasks.filter(t => t.done).sort(by).reverse()],
+    ['Siap (14 hari lepas)', d.tasks.filter(t => t.done && match(t)).sort(by).reverse()],
   ];
-  const html = groups.filter(g => g[1].length).map(g => '<div class="card"><h2>' + g[0] + ' · ' + g[1].length + '</h2>' + g[1].map(t => tkRow(t, true)).join('') + '</div>').join('');
-  return html || '<div class="card"><div class="empty">Tiada task. Tekan + untuk tambah.</div></div>';
+  const body = groups.filter(g => g[1].length).map(g => '<div class="sec">' + g[0] + ' · ' + g[1].length + '</div><div class="card">' + g[1].map(t => tkRow(t, true)).join('') + '</div>').join('');
+  return '<div class="search"><input id="q" type="search" placeholder="Cari task atau #kategori" value="' + esc(st.q) + '" aria-label="Cari task"></div>' +
+    (body || '<div class="card"><div class="empty">' + (q ? 'Tiada task sepadan.' : 'Tiada task. Tekan + untuk tambah.') + '</div></div>');
 }
 
 // ---------- Borang ----------
@@ -223,103 +342,131 @@ function openEd(kind, item, day) {
   st.delArm = false;
   drawEd();
   $('sheet').classList.add('on');
-  if (tg) tg.BackButton.show();
+  if (tg) { tg.BackButton.show(); if (inTg) { tg.MainButton.setText('Simpan'); tg.MainButton.show(); } }
 }
-function closeEd() { $('sheet').classList.remove('on'); st.ed = null; if (tg) tg.BackButton.hide(); }
+function closeEd() { $('sheet').classList.remove('on'); st.ed = null; if (tg) { tg.BackButton.hide(); tg.MainButton.hide(); } }
+function allTags() { const s = {}; st.data.events.concat(st.data.tasks).forEach(x => { if (x.tag) s[x.tag] = 1; }); return Object.keys(s).sort().slice(0, 8); }
 function drawEd() {
-  const e = st.ed, isE = e.kind === 'E', lock = e.gcal ? ' disabled' : '';
+  const e = st.ed, isE = e.kind === 'E', lock = e.gcal ? ' disabled' : '', T = todayKey();
   const reps = REP.slice(); if (!reps.some(r => r[0] === e.repeat)) reps.push([e.repeat, e.repeatLabel || e.repeat]);
   const rems = REM.map(r => r[0]); e.reminders.forEach(n => { if (rems.indexOf(n) < 0) rems.push(n); }); rems.sort((a, b) => b - a);
   const timed = isE || !!e.time;
-  $('panel').innerHTML =
+  const qd = [[T, 'Hari ini'], [plus(T, 1), 'Esok'], [plus(T, 2), 'Lusa']]; if (!isE) qd.push(['', 'Tiada tarikh']);
+  const tags = allTags();
+  $('panel').innerHTML = '<div class="grab"></div>' +
     '<div class="ph"><h3>' + (e.id ? (isE ? 'Ubah event' : 'Ubah task') : 'Tambah baharu') + '</h3><button class="ib" data-close aria-label="Tutup">✕</button></div>' +
     (e.id ? '' : '<div class="seg"><button data-kind="E" aria-pressed="' + isE + '">📅 Event</button><button data-kind="T" aria-pressed="' + !isE + '">📝 Task</button></div>') +
-    (e.gcal ? '<p class="note" style="margin:0 4px 12px">📆 Event ini dari Google Calendar. Tajuk, masa dan lokasi diubah di Google Calendar; di sini anda boleh tukar peringatan dan kategori.</p>' : '') +
-    '<div class="f"><label for="fTitle">Tajuk</label><input id="fTitle" maxlength="200" autocomplete="off" value="' + esc(e.title) + '"' + lock + ' placeholder="' + (isE ? 'Contoh: Jumpa client' : 'Contoh: Bayar bil TNB') + '"></div>' +
-    '<div class="two f"><div><label for="fDate">Tarikh' + (isE ? '' : ' (pilihan)') + '</label><input id="fDate" type="date" value="' + esc(e.date) + '"' + lock + '></div>' +
-    '<div><label for="fTime">Masa' + (isE ? '' : ' (pilihan)') + '</label><input id="fTime" type="time" value="' + esc(e.time) + '"' + lock + '></div></div>' +
-    (isE ? '<div class="f"><label for="fLoc">Lokasi</label><input id="fLoc" maxlength="200" value="' + esc(e.location) + '"' + lock + ' placeholder="Pilihan"></div>' : '') +
-    '<div class="two f"><div><label for="fRep">Ulangan</label><select id="fRep"' + lock + '>' + reps.map(r => '<option value="' + esc(r[0]) + '"' + (r[0] === e.repeat ? ' selected' : '') + '>' + esc(r[1]) + '</option>').join('') + '</select></div>' +
-    '<div><label for="fTag">Kategori</label><input id="fTag" maxlength="30" value="' + esc(e.tag) + '" placeholder="cth: lelong" autocapitalize="off"></div></div>' +
-    (isE ? '' : '<div class="f"><span class="lbl">Keutamaan</span><div class="chips"><button data-pri="biasa" aria-pressed="' + (e.priority !== 'tinggi') + '">Biasa</button><button data-pri="tinggi" aria-pressed="' + (e.priority === 'tinggi') + '">❗ Tinggi</button></div></div>') +
-    '<div class="f"><span class="lbl">Peringatan</span>' + (timed
-      ? '<div class="chips">' + rems.map(n => '<button data-rem="' + n + '" aria-pressed="' + (e.reminders.indexOf(n) >= 0) + '">' + esc(remLabel(n)) + (n ? ' sebelum' : '') + '</button>').join('') + '</div><p class="note">Peringatan 30 minit terakhir berulang setiap 3 minit sehingga anda tekan ✅ dalam bot.</p>'
-      : '<p class="note" style="margin-top:0">' + (e.date ? 'Masukkan masa untuk dapat peringatan seperti event. ' : '') + 'Task tanpa masa diingatkan pada 8am, 12pm, 4pm dan 8pm sehingga siap.</p>') + '</div>' +
-    (e.checklist.length ? '<div class="f"><span class="lbl">Senarai semak</span><div class="chips">' + e.checklist.map((c, i) => '<button data-cl="' + i + '" aria-pressed="' + c.d + '">' + (c.d ? '☑️ ' : '⬜ ') + esc(c.t) + '</button>').join('') + '</div></div>' : '') +
-    '<div class="actions"><button class="btn" data-save>Simpan</button>' +
+    (e.gcal ? '<p class="gnote" style="margin-top:0">📆 Dari Google Calendar: tajuk, masa dan lokasi diubah di Google Calendar. Di sini anda boleh tukar peringatan dan kategori.</p>' : '') +
+    '<div class="grp">' +
+      '<div class="fld ttlf"><input id="fTitle" maxlength="200" autocomplete="off" aria-label="Tajuk" value="' + esc(e.title) + '"' + lock + ' placeholder="' + (isE ? 'Tajuk event, cth: Jumpa client' : 'Tajuk task, cth: Bayar bil TNB') + '"></div>' +
+      '<div class="fld"><label for="fDate">Tarikh</label><input id="fDate" type="date" value="' + esc(e.date) + '"' + lock + '></div>' +
+      (e.gcal ? '' : '<div class="fld" style="min-height:0;padding:0 0 10px;border:0"><div class="chips quick">' + qd.map(q => '<button data-qd="' + q[0] + '" aria-pressed="' + (e.date === q[0]) + '">' + q[1] + '</button>').join('') + '</div></div>') +
+      '<div class="fld"><label for="fTime">Masa</label><input id="fTime" type="time" value="' + esc(e.time) + '"' + lock + (isE ? '' : ' placeholder="Tiada"') + '></div>' +
+      (isE ? '<div class="fld"><label for="fLoc">Lokasi</label><input id="fLoc" maxlength="200" value="' + esc(e.location) + '"' + lock + ' placeholder="Pilihan"></div>' : '') +
+    '</div>' +
+    (!isE ? '<p class="gnote">' + (e.time ? 'Task bermasa dapat peringatan seperti event.' : 'Tanpa masa: diingatkan pada 8am, 12pm, 4pm dan 8pm sehingga siap. Isi masa untuk peringatan seperti event.') + '</p>' : '<p class="gnote"></p>') +
+    (timed ? '<div class="grp"><div class="fld col"><span class="lbl">🔔 Peringatan</span><div class="chips">' + rems.map(n => '<button data-rem="' + n + '" aria-pressed="' + (e.reminders.indexOf(n) >= 0) + '">' + esc(remLabel(n)) + (n ? ' sebelum' : '') + '</button>').join('') + '</div></div></div>' +
+      '<p class="gnote">Peringatan 30 minit terakhir berulang setiap 3 minit sehingga anda tekan ✅ dalam bot.</p>' : '') +
+    '<div class="grp">' +
+      '<div class="fld"><label for="fRep">🔁 Ulangan</label><select id="fRep"' + lock + '>' + reps.map(r => '<option value="' + esc(r[0]) + '"' + (r[0] === e.repeat ? ' selected' : '') + '>' + esc(r[1]) + '</option>').join('') + '</select></div>' +
+      '<div class="fld"><label for="fTag">🏷 Kategori</label><input id="fTag" maxlength="30" value="' + esc(e.tag) + '" placeholder="Tiada" autocapitalize="off"></div>' +
+      (tags.length ? '<div class="fld" style="min-height:0;padding:0 0 10px;border:0"><div class="chips quick">' + tags.map(t => '<button data-tag="' + esc(t) + '" aria-pressed="' + (e.tag === t) + '">#' + esc(t) + '</button>').join('') + '</div></div>' : '') +
+      (isE ? '' : '<div class="fld"><span class="lbl">Keutamaan</span><div class="chips" style="margin-left:auto"><button data-pri="biasa" aria-pressed="' + (e.priority !== 'tinggi') + '">Biasa</button><button data-pri="tinggi" aria-pressed="' + (e.priority === 'tinggi') + '">❗ Tinggi</button></div></div>') +
+    '</div><p class="gnote"></p>' +
+    (e.checklist.length ? '<div class="grp"><div class="fld col"><span class="lbl">☑️ Senarai semak</span><div class="chips">' + e.checklist.map((c, i) => '<button data-cl="' + i + '" aria-pressed="' + c.d + '">' + (c.d ? '☑️ ' : '⬜ ') + esc(c.t) + '</button>').join('') + '</div></div></div><p class="gnote"></p>' : '') +
+    '<div class="actions">' + (inTg ? '' : '<button class="btn" data-save>Simpan</button>') +
     (e.id && !isE ? '<button class="btn soft" data-toggle>' + (e.done ? '↩️ Buka semula task' : '✅ Tanda siap') + '</button>' : '') +
-    (e.id && !e.gcal ? '<button class="btn red" data-del>' + (st.delArm ? 'Tekan sekali lagi untuk padam' : '🗑 Padam') + '</button>' : '') + '</div>';
+    (e.id && !e.gcal ? '<button class="btn red" data-del>' + (st.delArm ? 'Tekan sekali lagi untuk padam' : '🗑 Padam ' + (isE ? 'event' : 'task')) + '</button>' : '') + '</div>';
 }
 function readEd() {
   const e = st.ed, v = id => $(id) ? $(id).value : '';
   if (!e || !$('fTitle')) return;
-  e.title = v('fTitle'); e.date = v('fDate'); e.time = v('fTime'); e.tag = v('fTag').replace(/^#/, ''); e.repeat = v('fRep') || e.repeat;
+  e.title = v('fTitle'); e.date = v('fDate'); e.time = v('fTime'); e.tag = v('fTag').replace(/^#/, '').trim(); e.repeat = v('fRep') || e.repeat;
   if ($('fLoc')) e.location = v('fLoc');
 }
 async function save() {
+  if (!st.ed) return;
   readEd();
   const e = st.ed, isE = e.kind === 'E';
-  if (!e.title.trim()) return toast('Tajuk kosong.');
+  if (!e.title.trim()) { $('fTitle').focus(); return toast('Tajuk kosong.'); }
   if (isE && !e.date) return toast('Pilih tarikh event.');
   if (!isE && e.time && !e.date) return toast('Pilih tarikh untuk masa itu.');
   if ((isE || e.time) && !e.reminders.length) return toast('Pilih sekurang-kurangnya satu peringatan.');
   const p = { id: e.id, title: e.title, date: e.date, time: e.time, tag: e.tag, repeat: e.date ? e.repeat : 'none', reminders: e.reminders };
   if (isE) p.location = e.location; else p.priority = e.priority;
-  const go = e.date && !e.id ? parse(e.date) : null;
-  if (go) { st.y = go.getFullYear(); st.m = go.getMonth(); }
-  if (await run(isE ? 'saveEvent' : 'saveTask', p, '✅ Disimpan' + ((isE || e.time) ? '. Peringatan dijadualkan.' : ''))) {
-    if (e.date) st.sel = e.date;
-    closeEd(); render();
-  }
+  if (st.tab === 'cal' && e.date && !e.id) { const g = parse(e.date); st.y = g.getFullYear(); st.m = g.getMonth(); }
+  if (inTg) tg.MainButton.showProgress();
+  const ok = await run(isE ? 'saveEvent' : 'saveTask', p, '✅ Disimpan' + ((isE || e.time) ? '. Peringatan dijadualkan.' : ''));
+  if (inTg) tg.MainButton.hideProgress();
+  if (ok) { if (e.date && st.tab === 'cal') st.sel = e.date; closeEd(); render(); }
 }
 
 // ---------- Peristiwa ----------
-$('tCal').onclick = () => { st.tab = 'cal'; render(); };
-$('tTask').onclick = () => { st.tab = 'task'; render(); };
-$('fab').onclick = () => openEd(st.tab === 'task' ? 'T' : 'E', null, st.tab === 'task' ? '' : st.sel);
+async function setTab(t) { st.tab = t; render(); window.scrollTo(0, 0); if (!covers()) await run('list'); }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tap(); setTab(b.dataset.tab); });
+$('fab').onclick = () => openEd(st.tab === 'task' ? 'T' : 'E', null, st.tab === 'task' ? '' : st.tab === 'home' ? todayKey() : st.sel);
 $('sheet').addEventListener('click', ev => { if (ev.target.id === 'sheet') closeEd(); });
+async function moveMonth(n) {
+  if (n === 0) { st.y = now0.getFullYear(); st.m = now0.getMonth(); st.sel = st.data.today; }
+  else { const d = new Date(st.y, st.m + n, 1); st.y = d.getFullYear(); st.m = d.getMonth(); st.sel = key(d); }
+  tap(); render(); if (!covers()) await run('list');
+}
 $('main').addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b || !st.data) return;
   const d = b.dataset;
-  if (d.day) { st.sel = d.day; render(); }
-  else if (d.mv) {
-    if (d.mv === '0') { st.y = now0.getFullYear(); st.m = now0.getMonth(); st.sel = st.data.today; }
-    else { const n = new Date(st.y, st.m + Number(d.mv), 1); st.y = n.getFullYear(); st.m = n.getMonth(); st.sel = key(n); }
-    render(); await run('list');
-  }
+  if (d.day) { st.sel = d.day; tap(); render(); }
+  else if (d.mv) moveMonth(Number(d.mv));
+  else if (d.go) setTab(d.go);
   else if (d.new) openEd(d.new, null, st.sel);
   else if (d.ev) openEd('E', st.data.events.find(x => x.id === d.ev));
   else if (d.tk) openEd('T', st.data.tasks.find(x => x.id === d.tk));
   else if (d.done) { const t = st.data.tasks.find(x => x.id === d.done); if (t) await run(t.done ? 'reopenTask' : 'doneTask', { id: t.id }, t.done ? '↩️ Dibuka semula' : '✅ Siap'); }
 });
+$('main').addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; const pos = ev.target.selectionStart; render(); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
+// Leret kiri/kanan pada grid untuk tukar bulan
+let sx = null;
+$('main').addEventListener('touchstart', ev => { sx = ev.target.closest('#grid') ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive: true });
+$('main').addEventListener('touchend', ev => {
+  if (!sx) return; const dx = ev.changedTouches[0].clientX - sx[0], dy = ev.changedTouches[0].clientY - sx[1]; sx = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moveMonth(dx < 0 ? 1 : -1);
+});
 $('panel').addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b || !st.ed) return;
   const d = b.dataset, e = st.ed;
   if ('close' in d) return closeEd();
-  if (d.kind) { readEd(); e.kind = d.kind; if (d.kind === 'E') { if (!e.time) e.time = '09:00'; if (!e.date) e.date = st.sel; } return drawEd(); }
-  if (d.pri) { readEd(); e.priority = d.pri; return drawEd(); }
-  if (d.rem !== undefined) { readEd(); const n = Number(d.rem), i = e.reminders.indexOf(n); if (i >= 0) e.reminders.splice(i, 1); else e.reminders.push(n); e.reminders.sort((a, b) => b - a); return drawEd(); }
+  if (d.kind) { readEd(); e.kind = d.kind; if (d.kind === 'E') { if (!e.time) e.time = '09:00'; if (!e.date) e.date = todayKey(); } tap(); return drawEd(); }
+  if (d.qd !== undefined) { readEd(); e.date = d.qd; if (!e.date) e.time = ''; tap(); return drawEd(); }
+  if (d.tag) { readEd(); e.tag = e.tag === d.tag ? '' : d.tag; tap(); return drawEd(); }
+  if (d.pri) { readEd(); e.priority = d.pri; tap(); return drawEd(); }
+  if (d.rem !== undefined) { readEd(); const n = Number(d.rem), i = e.reminders.indexOf(n); if (i >= 0) e.reminders.splice(i, 1); else e.reminders.push(n); e.reminders.sort((a, b) => b - a); tap(); return drawEd(); }
   if (d.cl !== undefined) { readEd(); if (await run('checkItem', { id: e.id, i: Number(d.cl) })) { const t = st.data.tasks.find(x => x.id === e.id); if (t && st.ed) { st.ed.checklist = t.checklist; drawEd(); } } return; }
   if ('save' in d) return save();
   if ('toggle' in d) { if (await run(e.done ? 'reopenTask' : 'doneTask', { id: e.id }, e.done ? '↩️ Dibuka semula' : '✅ Siap')) closeEd(); return; }
   if ('del' in d) {
-    if (!st.delArm) { readEd(); st.delArm = true; return drawEd(); }
+    if (!st.delArm) { readEd(); st.delArm = true; haptic('warning'); return drawEd(); }
     if (await run('delete', { kind: e.kind, id: e.id }, '🗑 Dipadam. Taip /undo dalam bot untuk buat asal.')) closeEd();
   }
 });
-$('panel').addEventListener('change', ev => { if (ev.target.id === 'fTime' && st.ed && st.ed.kind === 'T' && !!ev.target.value !== !!st.ed.time) { readEd(); drawEd(); } });
+$('panel').addEventListener('change', ev => {
+  if (!st.ed) return;
+  if ((ev.target.id === 'fTime' && st.ed.kind === 'T' && !!ev.target.value !== !!st.ed.time) || ev.target.id === 'fDate') { readEd(); drawEd(); }
+});
 
 // ---------- Mod contoh (?demo): data rekaan dalam memori, untuk semakan tanpa bot ----------
 let db = null;
 function demoApi(q) {
   const t = new Date(), k = n => key(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n));
+  const later = new Date(t.getTime() + 95 * 60000), lt = pad(later.getHours()) + ':' + pad(Math.floor(later.getMinutes() / 5) * 5);
   if (!db) db = {
     E: [{ id: 'e1', title: 'Lelong Taman Contoh', date: k(0), time: '10:00', repeat: 'none', reminders: [120, 60, 30, 15, 0], tag: 'lelong', location: 'Dewan Lelong' },
-        { id: 'e2', title: 'Jumpa client', date: k(1), time: '15:00', repeat: 'none', reminders: [60, 15, 0], tag: 'client', location: 'Bangsar' },
+        { id: 'e0', title: 'Jumpa client', date: k(0), time: lt, repeat: 'none', reminders: [60, 15, 0], tag: 'client', location: 'Bangsar' },
+        { id: 'e2', title: 'Tinjau unit Cheras', date: k(1), time: '15:00', repeat: 'none', reminders: [60, 15, 0], tag: 'lelong', location: 'Cheras' },
         { id: 'e3', title: 'Mesyuarat pasukan', date: k(-3), time: '09:00', repeat: 'weekly', reminders: [30, 0], tag: '', location: '' }],
     T: [{ id: 't1', title: 'Bayar bil TNB', date: k(-1), time: '', priority: 'tinggi', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
         { id: 't2', title: 'Hantar dokumen bank', date: k(0), time: '17:00', priority: 'biasa', tag: 'client', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [{ t: 'IC', d: true }, { t: 'Slip gaji', d: false }], done: false },
-        { id: 't3', title: 'Semak POS unit Cheras', date: '', time: '', priority: 'biasa', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
+        { id: 't5', title: 'Semak e-mel bank', date: k(0), time: '', priority: 'biasa', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
+        { id: 't3', title: 'Semak POS unit Cheras', date: '', time: '', priority: 'biasa', tag: 'lelong', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
+        { id: 't6', title: 'Sediakan deposit', date: k(3), time: '11:00', priority: 'biasa', tag: 'lelong', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
         { id: 't4', title: 'Daftar pembida', date: k(-2), time: '11:00', priority: 'biasa', tag: 'lelong', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: true }],
   };
   if (q.op === 'saveEvent' || q.op === 'saveTask') {
@@ -334,7 +481,7 @@ function demoApi(q) {
   const step = (d, r) => { const n = new Date(d); if (r === 'daily') n.setDate(n.getDate() + 1); else if (r === 'weekly') n.setDate(n.getDate() + 7); else if (r === 'monthly') n.setMonth(n.getMonth() + 1); else if (r === 'yearly') n.setFullYear(n.getFullYear() + 1); else do n.setDate(n.getDate() + 1); while (n.getDay() === 0 || n.getDay() === 6); return n; };
   const events = db.E.map(e => { const on = []; let d = parse(e.date), g = 0; while (d < to && g++ < 400) { if (d >= from) on.push(key(d)); if (e.repeat === 'none') break; d = step(d, e.repeat); } return Object.assign({}, e, { on: on, repeatLabel: lab(e.repeat), gcal: false }); }).filter(e => e.on.length);
   const tasks = db.T.map(x => Object.assign({}, x, { repeatLabel: lab(x.repeat), checklist: x.checklist.map(c => Object.assign({}, c)) }));
-  return new Promise(r => setTimeout(() => r({ ok: true, today: key(t), now: pad(t.getHours()) + ':' + pad(t.getMinutes()), events: events, tasks: tasks, defaults: [120, 60, 30, 15, 0] }), 250));
+  return new Promise(r => setTimeout(() => r({ ok: true, today: key(t), now: pad(t.getHours()) + ':' + pad(t.getMinutes()), from: q.from, to: q.to, events: events, tasks: tasks, defaults: [120, 60, 30, 15, 0] }), 250));
 }
 
 run('list');
