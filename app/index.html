@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Calendar &amp; Task</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* VOICE: tenang, seperti aplikasi Telegram sendiri. IDEA: diari meja, satu bulan satu halaman.
+   PICTURE: grid bulan dengan titik event/task. COLOUR: tema Telegram pengguna; biru = event, jingga = task, merah = lewat.
+   TYPE: fon sistem Telegram. LAYOUT: tab atas, grid, senarai hari; borang naik dari bawah. */
+:root{
+  --bg:var(--tg-theme-secondary-bg-color,#f1f2f6);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));
+  --ink:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#7d8590);--acc:var(--tg-theme-button-color,#2a88d8);
+  --acc-ink:var(--tg-theme-button-text-color,#fff);--link:var(--tg-theme-link-color,#2a88d8);--red:var(--tg-theme-destructive-text-color,#e5484d);
+  --sep:var(--tg-theme-section-separator-color,rgba(127,127,127,.18));--task:#f08c00;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 8px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;gap:3px;max-width:640px;margin:0 auto}
+.tabs button{border:0;background:none;padding:9px;border-radius:9px;font-weight:600;color:var(--hint)}
+.tabs button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+.bar{height:2px;margin:6px auto 0;max-width:640px;border-radius:2px;background:var(--acc);opacity:0;transition:opacity .2s}
+.busy .bar{opacity:1;animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+main{padding:0 12px 96px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
+.mhead{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.mhead h1{flex:1;margin:0 4px;font-size:20px;line-height:1.1}
+.ib{border:0;background:none;width:44px;height:44px;border-radius:10px;font-size:22px;color:var(--link);flex:none}
+.ib:active,.row:active{background:var(--sep)}
+.chip-btn{border:1px solid var(--sep);background:none;border-radius:999px;padding:6px 12px;font-size:14px;color:var(--link);flex:none}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.dow{font-size:12px;color:var(--hint);padding:4px 0}
+.day{border:0;background:none;min-height:48px;border-radius:10px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.day .n{width:32px;height:32px;line-height:32px;border-radius:50%;font-size:15px}
+.day.today .n{color:var(--acc);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.day.sel .n{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.day.out{visibility:hidden}
+.dots{display:flex;gap:3px;height:6px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.dots i.t{background:var(--task)}.dots i.late{background:var(--red)}
+h2{font-size:14px;margin:2px 6px 6px;color:var(--hint);font-weight:600}
+.row{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-radius:10px;border:0;background:none;width:100%;text-align:left}
+.row+.row{border-top:1px solid var(--sep);border-radius:0}
+.time{flex:none;width:58px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;font-size:15px}
+.mark{flex:none;width:4px;align-self:stretch;border-radius:2px;background:var(--acc)}
+.body{flex:1;display:block}
+.ttl{font-weight:500;overflow-wrap:anywhere}
+.sub{font-size:13px;color:var(--hint);overflow-wrap:anywhere}
+.late .sub{color:var(--red)}
+.done .ttl{text-decoration:line-through;color:var(--hint)}
+.chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--task);background:none;padding:0;color:#fff;font-size:15px;line-height:24px;margin-top:-2px}
+.done .chk{background:var(--task)}
+.pri{color:var(--red);font-weight:700}
+.empty{color:var(--hint);padding:10px 6px;font-size:15px}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.btn{border:0;border-radius:12px;padding:12px;font-weight:600;background:var(--acc);color:var(--acc-ink);min-height:46px}
+.btn.soft{background:var(--bg);color:var(--link)}
+.btn.red{background:none;color:var(--red);border:1px solid var(--red)}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:var(--acc-ink);font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:6}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.38);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 12px calc(16px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ph h3{flex:1;margin:0 4px;font-size:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px}
+.seg button{border:0;background:none;padding:9px;border-radius:9px;font-weight:600;color:var(--hint)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+label,.lbl{display:block;font-size:13px;color:var(--hint);margin:0 4px 4px}
+.f{margin-bottom:12px}
+input,select{width:100%;border:0;background:var(--card);border-radius:12px;padding:12px;font-size:16px;min-height:46px;outline:none;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--hint) 50%),linear-gradient(135deg,var(--hint) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input:disabled,select:disabled{opacity:.55}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--sep);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.note{font-size:13px;color:var(--hint);margin:6px 4px 0}
+.actions{display:grid;gap:8px;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw;display:none}
+.toast.on{display:block}
+.gate{text-align:center;padding:48px 16px;color:var(--hint)}
+.gate b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.demo{font-size:12px;color:var(--hint);text-align:center;margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="tabs">
+    <button id="tCal" aria-pressed="true">📅 Kalendar</button>
+    <button id="tTask" aria-pressed="false">📝 Task</button>
+  </div>
+  <div class="bar"></div>
+</div>
+<main id="main"><div class="gate"><b>Memuatkan…</b></div></main>
+<button class="fab" id="fab" aria-label="Tambah event atau task" hidden>+</button>
+<div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbwd6_CcWXLuBIwZ5D4rTla2hEuPlUMbNQbU-DzpCuKCJ16ZDt7BwbP11-IkKpw5dl5h/exec?app=1';
+const tg = window.Telegram && window.Telegram.WebApp;
+const demo = /[?&]demo\b/.test(location.search);
+const MON = ['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+const DOW = ['Isn','Sel','Rab','Kha','Jum','Sab','Ahd'];
+const DAYF = ['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+const REM = [[1440,'1 hari'],[120,'2 jam'],[60,'1 jam'],[30,'30 min'],[15,'15 min'],[0,'Tepat masa']];
+const REP = [['none','Tiada'],['daily','Setiap hari'],['weekly','Setiap minggu'],['monthly','Setiap bulan'],['yearly','Setiap tahun'],['weekdays','Hari bekerja (Isn–Jum)']];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const nice = k => { const d = parse(k); return DAYF[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]; };
+const short = k => { const d = parse(k); return d.getDate() + ' ' + MON[d.getMonth()].slice(0, 3); };
+const t12 = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const s = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return h + ':' + pad(m) + s; };
+const remLabel = n => { const f = REM.find(r => r[0] === n); if (f) return f[1]; return n % 1440 === 0 ? n / 1440 + ' hari' : n % 60 === 0 ? n / 60 + ' jam' : n + ' min'; };
+
+const now0 = new Date();
+const st = { tab: 'cal', y: now0.getFullYear(), m: now0.getMonth(), sel: key(now0), data: null, ed: null, delArm: false };
+
+if (tg) { tg.ready(); tg.expand(); tg.BackButton.onClick(() => closeEd()); }
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); }
+function haptic(kind) { try { tg && tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
+function range() { return { from: key(new Date(st.y, st.m, 1)), to: key(new Date(st.y, st.m + 1, 1)) }; }
+
+async function api(op, extra) {
+  const body = Object.assign({ op: op }, range(), extra || {});
+  document.body.classList.add('busy');
+  try {
+    if (demo) return await demoApi(body);
+    if (!tg || !tg.initData) throw new Error('gate');
+    body.initData = tg.initData;
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error === 'auth' ? 'gate' : j.error || 'Ralat tidak diketahui');
+    return j;
+  } finally { document.body.classList.remove('busy'); }
+}
+async function run(op, extra, okMsg) {
+  try { st.data = await api(op, extra); render(); if (okMsg) { toast(okMsg); haptic('success'); } return true; }
+  catch (e) {
+    if (e.message === 'gate') gate();
+    else { toast('⚠️ ' + (/fetch|network|json/i.test(e.message) ? 'Tiada sambungan ke bot. Cuba lagi.' : e.message)); haptic('error'); }
+    return false;
+  }
+}
+function gate() {
+  $('fab').hidden = true;
+  $('main').innerHTML = '<div class="gate"><b>Buka melalui bot</b>Dashboard ini hanya berfungsi bila dibuka dari butang 📊 dalam bot Calendar &amp; Task. Taip /dashboard dalam bot.</div>';
+}
+
+// ---------- Paparan ----------
+function late(t, d) { return !t.done && !!t.date && (t.date < d.today || (t.date === d.today && !!t.time && t.time < d.now)); }
+function eventsOn(k) { return st.data.events.filter(e => e.on.indexOf(k) >= 0).sort((a, b) => a.time < b.time ? -1 : 1); }
+function tasksOn(k) { return st.data.tasks.filter(t => t.date === k).sort((a, b) => (a.done - b.done) || ((a.time || '99') < (b.time || '99') ? -1 : 1)); }
+function evRow(e) {
+  const sub = [e.location && '📍 ' + esc(e.location), e.repeat !== 'none' && '🔁 ' + esc(e.repeatLabel), e.tag && '#' + esc(e.tag), e.gcal && '📆 Google Calendar'].filter(Boolean).join(' · ');
+  return '<button class="row" data-ev="' + esc(e.id) + '"><span class="time">' + esc(t12(e.time)) + '</span><span class="mark"></span><span class="body"><span class="ttl">' + esc(e.title) + '</span>' + (sub ? '<span class="sub" style="display:block">' + sub + '</span>' : '') + '</span></button>';
+}
+function tkRow(t, withDate) {
+  const d = st.data, lt = late(t, d), cl = t.checklist.length ? '☑️ ' + t.checklist.filter(c => c.d).length + '/' + t.checklist.length : '';
+  const when = (withDate && t.date ? short(t.date) + (t.time ? ', ' : '') : '') + (t.time ? t12(t.time) : '');
+  const sub = [lt && '⚠️ Lewat', when && esc(when), t.repeat !== 'none' && '🔁 ' + esc(t.repeatLabel), t.tag && '#' + esc(t.tag), cl].filter(Boolean).join(' · ');
+  return '<div class="row' + (t.done ? ' done' : '') + (lt ? ' late' : '') + '"><button class="chk" data-done="' + esc(t.id) + '" aria-label="' + (t.done ? 'Buka semula ' : 'Tanda siap ') + esc(t.title) + '">' + (t.done ? '✓' : '') + '</button>' +
+    '<button class="body" style="border:0;background:none;text-align:left;padding:0" data-tk="' + esc(t.id) + '"><span class="ttl">' + (t.priority === 'tinggi' ? '<span class="pri">! </span>' : '') + esc(t.title) + '</span>' + (sub ? '<span class="sub" style="display:block">' + sub + '</span>' : '') + '</button></div>';
+}
+function render() {
+  if (!st.data) return;
+  $('tCal').setAttribute('aria-pressed', st.tab === 'cal');
+  $('tTask').setAttribute('aria-pressed', st.tab === 'task');
+  $('fab').hidden = false;
+  $('main').innerHTML = (demo ? '<p class="demo">Mod contoh: data rekaan, tiada yang disimpan ke bot.</p>' : '') + (st.tab === 'cal' ? calHtml() : taskHtml());
+}
+function calHtml() {
+  const d = st.data, first = new Date(st.y, st.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(st.y, st.m + 1, 0).getDate();
+  let g = DOW.map(x => '<div class="dow">' + x + '</div>').join('');
+  for (let i = 0; i < lead; i++) g += '<div class="day out"></div>';
+  for (let n = 1; n <= days; n++) {
+    const k = key(new Date(st.y, st.m, n)), ev = eventsOn(k).length, tk = d.tasks.filter(t => t.date === k && !t.done);
+    const dots = (ev ? '<i></i>' : '') + (tk.length ? '<i class="t' + (tk.some(t => late(t, d)) ? ' late' : '') + '"></i>' : '');
+    g += '<button class="day' + (k === d.today ? ' today' : '') + (k === st.sel ? ' sel' : '') + '" data-day="' + k + '" aria-label="' + nice(k) + (ev ? ', ' + ev + ' event' : '') + (tk.length ? ', ' + tk.length + ' task' : '') + '"><span class="n">' + n + '</span><span class="dots">' + dots + '</span></button>';
+  }
+  const sel = st.sel.slice(0, 7) === key(first).slice(0, 7) ? st.sel : null;
+  let list = '';
+  if (sel) {
+    const evs = eventsOn(sel), tks = tasksOn(sel);
+    list = '<div class="card"><h2>' + nice(sel) + (sel === d.today ? ' · Hari ini' : '') + '</h2>' +
+      (evs.length || tks.length ? evs.map(evRow).join('') + tks.map(t => tkRow(t, false)).join('') : '<div class="empty">Tiada event atau task.</div>') +
+      '<div class="adds"><button class="btn soft" data-new="E">+ Event</button><button class="btn soft" data-new="T">+ Task</button></div></div>';
+  }
+  const away = st.y !== now0.getFullYear() || st.m !== now0.getMonth() || st.sel !== d.today;
+  return '<div class="card"><div class="mhead"><button class="ib" data-mv="-1" aria-label="Bulan sebelum">‹</button><h1>' + MON[st.m] + ' ' + st.y + '</h1>' +
+    (away ? '<button class="chip-btn" data-mv="0">Hari ini</button>' : '') +
+    '<button class="ib" data-mv="1" aria-label="Bulan seterusnya">›</button></div><div class="grid">' + g + '</div></div>' + list;
+}
+function taskHtml() {
+  const d = st.data, open = d.tasks.filter(t => !t.done), by = (a, b) => (a.date + (a.time || '99')) < (b.date + (b.time || '99')) ? -1 : 1;
+  const groups = [
+    ['⚠️ Lewat', open.filter(t => late(t, d)).sort(by)],
+    ['Hari ini', open.filter(t => t.date === d.today && !late(t, d)).sort(by)],
+    ['Akan datang', open.filter(t => t.date > d.today).sort(by)],
+    ['Tiada tarikh', open.filter(t => !t.date)],
+    ['✅ Siap (14 hari lepas)', d.tasks.filter(t => t.done).sort(by).reverse()],
+  ];
+  const html = groups.filter(g => g[1].length).map(g => '<div class="card"><h2>' + g[0] + ' · ' + g[1].length + '</h2>' + g[1].map(t => tkRow(t, true)).join('') + '</div>').join('');
+  return html || '<div class="card"><div class="empty">Tiada task. Tekan + untuk tambah.</div></div>';
+}
+
+// ---------- Borang ----------
+function openEd(kind, item, day) {
+  const d = st.data;
+  const base = { kind: kind, id: '', title: '', date: day === undefined ? st.sel : day, time: kind === 'E' ? '09:00' : '', location: '', tag: '', repeat: 'none', repeatLabel: '', reminders: d.defaults.slice(), priority: 'biasa', gcal: false, checklist: [], done: false };
+  st.ed = Object.assign(base, item ? JSON.parse(JSON.stringify(item)) : {}, { kind: kind });
+  st.delArm = false;
+  drawEd();
+  $('sheet').classList.add('on');
+  if (tg) tg.BackButton.show();
+}
+function closeEd() { $('sheet').classList.remove('on'); st.ed = null; if (tg) tg.BackButton.hide(); }
+function drawEd() {
+  const e = st.ed, isE = e.kind === 'E', lock = e.gcal ? ' disabled' : '';
+  const reps = REP.slice(); if (!reps.some(r => r[0] === e.repeat)) reps.push([e.repeat, e.repeatLabel || e.repeat]);
+  const rems = REM.map(r => r[0]); e.reminders.forEach(n => { if (rems.indexOf(n) < 0) rems.push(n); }); rems.sort((a, b) => b - a);
+  const timed = isE || !!e.time;
+  $('panel').innerHTML =
+    '<div class="ph"><h3>' + (e.id ? (isE ? 'Ubah event' : 'Ubah task') : 'Tambah baharu') + '</h3><button class="ib" data-close aria-label="Tutup">✕</button></div>' +
+    (e.id ? '' : '<div class="seg"><button data-kind="E" aria-pressed="' + isE + '">📅 Event</button><button data-kind="T" aria-pressed="' + !isE + '">📝 Task</button></div>') +
+    (e.gcal ? '<p class="note" style="margin:0 4px 12px">📆 Event ini dari Google Calendar. Tajuk, masa dan lokasi diubah di Google Calendar; di sini anda boleh tukar peringatan dan kategori.</p>' : '') +
+    '<div class="f"><label for="fTitle">Tajuk</label><input id="fTitle" maxlength="200" autocomplete="off" value="' + esc(e.title) + '"' + lock + ' placeholder="' + (isE ? 'Contoh: Jumpa client' : 'Contoh: Bayar bil TNB') + '"></div>' +
+    '<div class="two f"><div><label for="fDate">Tarikh' + (isE ? '' : ' (pilihan)') + '</label><input id="fDate" type="date" value="' + esc(e.date) + '"' + lock + '></div>' +
+    '<div><label for="fTime">Masa' + (isE ? '' : ' (pilihan)') + '</label><input id="fTime" type="time" value="' + esc(e.time) + '"' + lock + '></div></div>' +
+    (isE ? '<div class="f"><label for="fLoc">Lokasi</label><input id="fLoc" maxlength="200" value="' + esc(e.location) + '"' + lock + ' placeholder="Pilihan"></div>' : '') +
+    '<div class="two f"><div><label for="fRep">Ulangan</label><select id="fRep"' + lock + '>' + reps.map(r => '<option value="' + esc(r[0]) + '"' + (r[0] === e.repeat ? ' selected' : '') + '>' + esc(r[1]) + '</option>').join('') + '</select></div>' +
+    '<div><label for="fTag">Kategori</label><input id="fTag" maxlength="30" value="' + esc(e.tag) + '" placeholder="cth: lelong" autocapitalize="off"></div></div>' +
+    (isE ? '' : '<div class="f"><span class="lbl">Keutamaan</span><div class="chips"><button data-pri="biasa" aria-pressed="' + (e.priority !== 'tinggi') + '">Biasa</button><button data-pri="tinggi" aria-pressed="' + (e.priority === 'tinggi') + '">❗ Tinggi</button></div></div>') +
+    '<div class="f"><span class="lbl">Peringatan</span>' + (timed
+      ? '<div class="chips">' + rems.map(n => '<button data-rem="' + n + '" aria-pressed="' + (e.reminders.indexOf(n) >= 0) + '">' + esc(remLabel(n)) + (n ? ' sebelum' : '') + '</button>').join('') + '</div><p class="note">Peringatan 30 minit terakhir berulang setiap 3 minit sehingga anda tekan ✅ dalam bot.</p>'
+      : '<p class="note" style="margin-top:0">' + (e.date ? 'Masukkan masa untuk dapat peringatan seperti event. ' : '') + 'Task tanpa masa diingatkan pada 8am, 12pm, 4pm dan 8pm sehingga siap.</p>') + '</div>' +
+    (e.checklist.length ? '<div class="f"><span class="lbl">Senarai semak</span><div class="chips">' + e.checklist.map((c, i) => '<button data-cl="' + i + '" aria-pressed="' + c.d + '">' + (c.d ? '☑️ ' : '⬜ ') + esc(c.t) + '</button>').join('') + '</div></div>' : '') +
+    '<div class="actions"><button class="btn" data-save>Simpan</button>' +
+    (e.id && !isE ? '<button class="btn soft" data-toggle>' + (e.done ? '↩️ Buka semula task' : '✅ Tanda siap') + '</button>' : '') +
+    (e.id && !e.gcal ? '<button class="btn red" data-del>' + (st.delArm ? 'Tekan sekali lagi untuk padam' : '🗑 Padam') + '</button>' : '') + '</div>';
+}
+function readEd() {
+  const e = st.ed, v = id => $(id) ? $(id).value : '';
+  if (!e || !$('fTitle')) return;
+  e.title = v('fTitle'); e.date = v('fDate'); e.time = v('fTime'); e.tag = v('fTag').replace(/^#/, ''); e.repeat = v('fRep') || e.repeat;
+  if ($('fLoc')) e.location = v('fLoc');
+}
+async function save() {
+  readEd();
+  const e = st.ed, isE = e.kind === 'E';
+  if (!e.title.trim()) return toast('Tajuk kosong.');
+  if (isE && !e.date) return toast('Pilih tarikh event.');
+  if (!isE && e.time && !e.date) return toast('Pilih tarikh untuk masa itu.');
+  if ((isE || e.time) && !e.reminders.length) return toast('Pilih sekurang-kurangnya satu peringatan.');
+  const p = { id: e.id, title: e.title, date: e.date, time: e.time, tag: e.tag, repeat: e.date ? e.repeat : 'none', reminders: e.reminders };
+  if (isE) p.location = e.location; else p.priority = e.priority;
+  const go = e.date && !e.id ? parse(e.date) : null;
+  if (go) { st.y = go.getFullYear(); st.m = go.getMonth(); }
+  if (await run(isE ? 'saveEvent' : 'saveTask', p, '✅ Disimpan' + ((isE || e.time) ? '. Peringatan dijadualkan.' : ''))) {
+    if (e.date) st.sel = e.date;
+    closeEd(); render();
+  }
+}
+
+// ---------- Peristiwa ----------
+$('tCal').onclick = () => { st.tab = 'cal'; render(); };
+$('tTask').onclick = () => { st.tab = 'task'; render(); };
+$('fab').onclick = () => openEd(st.tab === 'task' ? 'T' : 'E', null, st.tab === 'task' ? '' : st.sel);
+$('sheet').addEventListener('click', ev => { if (ev.target.id === 'sheet') closeEd(); });
+$('main').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b || !st.data) return;
+  const d = b.dataset;
+  if (d.day) { st.sel = d.day; render(); }
+  else if (d.mv) {
+    if (d.mv === '0') { st.y = now0.getFullYear(); st.m = now0.getMonth(); st.sel = st.data.today; }
+    else { const n = new Date(st.y, st.m + Number(d.mv), 1); st.y = n.getFullYear(); st.m = n.getMonth(); st.sel = key(n); }
+    render(); await run('list');
+  }
+  else if (d.new) openEd(d.new, null, st.sel);
+  else if (d.ev) openEd('E', st.data.events.find(x => x.id === d.ev));
+  else if (d.tk) openEd('T', st.data.tasks.find(x => x.id === d.tk));
+  else if (d.done) { const t = st.data.tasks.find(x => x.id === d.done); if (t) await run(t.done ? 'reopenTask' : 'doneTask', { id: t.id }, t.done ? '↩️ Dibuka semula' : '✅ Siap'); }
+});
+$('panel').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b || !st.ed) return;
+  const d = b.dataset, e = st.ed;
+  if ('close' in d) return closeEd();
+  if (d.kind) { readEd(); e.kind = d.kind; if (d.kind === 'E') { if (!e.time) e.time = '09:00'; if (!e.date) e.date = st.sel; } return drawEd(); }
+  if (d.pri) { readEd(); e.priority = d.pri; return drawEd(); }
+  if (d.rem !== undefined) { readEd(); const n = Number(d.rem), i = e.reminders.indexOf(n); if (i >= 0) e.reminders.splice(i, 1); else e.reminders.push(n); e.reminders.sort((a, b) => b - a); return drawEd(); }
+  if (d.cl !== undefined) { readEd(); if (await run('checkItem', { id: e.id, i: Number(d.cl) })) { const t = st.data.tasks.find(x => x.id === e.id); if (t && st.ed) { st.ed.checklist = t.checklist; drawEd(); } } return; }
+  if ('save' in d) return save();
+  if ('toggle' in d) { if (await run(e.done ? 'reopenTask' : 'doneTask', { id: e.id }, e.done ? '↩️ Dibuka semula' : '✅ Siap')) closeEd(); return; }
+  if ('del' in d) {
+    if (!st.delArm) { readEd(); st.delArm = true; return drawEd(); }
+    if (await run('delete', { kind: e.kind, id: e.id }, '🗑 Dipadam. Taip /undo dalam bot untuk buat asal.')) closeEd();
+  }
+});
+$('panel').addEventListener('change', ev => { if (ev.target.id === 'fTime' && st.ed && st.ed.kind === 'T' && !!ev.target.value !== !!st.ed.time) { readEd(); drawEd(); } });
+
+// ---------- Mod contoh (?demo): data rekaan dalam memori, untuk semakan tanpa bot ----------
+let db = null;
+function demoApi(q) {
+  const t = new Date(), k = n => key(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n));
+  if (!db) db = {
+    E: [{ id: 'e1', title: 'Lelong Taman Contoh', date: k(0), time: '10:00', repeat: 'none', reminders: [120, 60, 30, 15, 0], tag: 'lelong', location: 'Dewan Lelong' },
+        { id: 'e2', title: 'Jumpa client', date: k(1), time: '15:00', repeat: 'none', reminders: [60, 15, 0], tag: 'client', location: 'Bangsar' },
+        { id: 'e3', title: 'Mesyuarat pasukan', date: k(-3), time: '09:00', repeat: 'weekly', reminders: [30, 0], tag: '', location: '' }],
+    T: [{ id: 't1', title: 'Bayar bil TNB', date: k(-1), time: '', priority: 'tinggi', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
+        { id: 't2', title: 'Hantar dokumen bank', date: k(0), time: '17:00', priority: 'biasa', tag: 'client', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [{ t: 'IC', d: true }, { t: 'Slip gaji', d: false }], done: false },
+        { id: 't3', title: 'Semak POS unit Cheras', date: '', time: '', priority: 'biasa', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
+        { id: 't4', title: 'Daftar pembida', date: k(-2), time: '11:00', priority: 'biasa', tag: 'lelong', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: true }],
+  };
+  if (q.op === 'saveEvent' || q.op === 'saveTask') {
+    const list = db[q.op === 'saveEvent' ? 'E' : 'T'];
+    const o = q.id ? list.find(x => x.id === q.id) : { id: 'n' + Date.now(), checklist: [], done: false };
+    Object.assign(o, { title: q.title.trim(), date: q.date, time: q.time, tag: q.tag, repeat: q.repeat, reminders: q.reminders.slice(), location: q.location || '', priority: q.priority || 'biasa' });
+    if (!q.id) list.push(o);
+  } else if (q.op === 'doneTask' || q.op === 'reopenTask') db.T.find(x => x.id === q.id).done = q.op === 'doneTask';
+  else if (q.op === 'checkItem') { const c = db.T.find(x => x.id === q.id).checklist[q.i]; c.d = !c.d; }
+  else if (q.op === 'delete') db[q.kind] = db[q.kind].filter(x => x.id !== q.id);
+  const from = parse(q.from), to = parse(q.to), lab = r => r === 'none' ? '' : (REP.find(x => x[0] === r) || ['', r])[1];
+  const step = (d, r) => { const n = new Date(d); if (r === 'daily') n.setDate(n.getDate() + 1); else if (r === 'weekly') n.setDate(n.getDate() + 7); else if (r === 'monthly') n.setMonth(n.getMonth() + 1); else if (r === 'yearly') n.setFullYear(n.getFullYear() + 1); else do n.setDate(n.getDate() + 1); while (n.getDay() === 0 || n.getDay() === 6); return n; };
+  const events = db.E.map(e => { const on = []; let d = parse(e.date), g = 0; while (d < to && g++ < 400) { if (d >= from) on.push(key(d)); if (e.repeat === 'none') break; d = step(d, e.repeat); } return Object.assign({}, e, { on: on, repeatLabel: lab(e.repeat), gcal: false }); }).filter(e => e.on.length);
+  const tasks = db.T.map(x => Object.assign({}, x, { repeatLabel: lab(x.repeat), checklist: x.checklist.map(c => Object.assign({}, c)) }));
+  return new Promise(r => setTimeout(() => r({ ok: true, today: key(t), now: pad(t.getHours()) + ':' + pad(t.getMinutes()), events: events, tasks: tasks, defaults: [120, 60, 30, 15, 0] }), 250));
+}
+
+run('list');
+}
+</script>
+</body>
+</html>
