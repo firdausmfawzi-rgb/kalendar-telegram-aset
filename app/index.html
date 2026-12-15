@@ -104,6 +104,10 @@ h2 small{font-weight:500;font-size:13px}
 .btn{border:0;border-radius:12px;padding:12px;font-weight:600;background:var(--acc);color:var(--acc-ink);min-height:48px;width:100%}
 .btn.soft{background:var(--bg);color:var(--link)}
 .btn.red{background:none;color:var(--red)}
+.confirm{display:grid;gap:8px;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--red)}
+.confirm b{font-size:17px}
+.confirm .sub{color:var(--hint);font-size:14px;line-height:1.35}
+.btn.solidred{background:var(--red);color:#fff}
 .search{position:relative;margin-bottom:12px}
 .search input{width:100%;border:0;background:var(--card);border-radius:12px;padding:12px 12px 12px 38px;font-size:16px;outline:none}.search input::placeholder{color:var(--hint)}
 .search::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.6}
@@ -216,6 +220,7 @@ function toast(msg, act) {
 }
 function haptic(kind) { try { tg && tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
 function tap() { try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {} }
+function del2() { return !!(st.data && st.data.caps && st.data.caps.indexOf('del2') >= 0); } // bot sokong padam satu ulangan & event Google
 function todayKey() { return st.data ? st.data.today : key(now0); }
 // Julat data: bulan kalendar; untuk "Hari ini", bulan semasa + 8 hari ke depan
 function range() {
@@ -270,9 +275,10 @@ function nowHM() { const n = new Date(); return pad(n.getHours()) + ':' + pad(n.
 // ---------- Baris ----------
 function evRow(e, opt) {
   opt = opt || {};
+  const on = opt.day ? ' data-on="' + esc(opt.day) + '"' : '';
   const sub = [e.location && '📍 ' + esc(e.location), e.repeat !== 'none' && '🔁 ' + esc(e.repeatLabel), e.gcal && '📆 Google', tagHtml(e.tag)].filter(Boolean).join(' · ');
   const past = opt.today && e.time < nowHM();
-  return '<button class="row' + (past ? ' past' : '') + '" data-ev="' + esc(e.id) + '"><span class="time">' + esc(t12(e.time)) + '</span><span class="mark" style="background:' + (e.tag ? tagColor(e.tag) : 'var(--acc)') + '"></span><span class="body"><span class="ttl">' + esc(e.title) + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</span></button>';
+  return '<button class="row' + (past ? ' past' : '') + '" data-ev="' + esc(e.id) + '"' + on + '><span class="time">' + esc(t12(e.time)) + '</span><span class="mark" style="background:' + (e.tag ? tagColor(e.tag) : 'var(--acc)') + '"></span><span class="body"><span class="ttl">' + esc(e.title) + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</span></button>';
 }
 function tkRow(t, withDate, drag) {
   const lt = late(t), cl = t.checklist.length ? '☑️ ' + t.checklist.filter(c => c.d).length + '/' + t.checklist.length : '';
@@ -284,8 +290,8 @@ function tkRow(t, withDate, drag) {
     (lt ? '<button class="snz" data-act="' + esc(t.id) + '">Tunda</button>' : '') +
     (drag ? '<button class="hd" data-hd="' + esc(t.id) + '" aria-label="Seret untuk susun">≡</button>' : '') + '</div>';
 }
-function miniRow(i) {
-  return '<button class="mini" data-' + (i.k === 'E' ? 'ev' : 'tk') + '="' + esc(i.o.id) + '"><span class="time" style="color:' + (i.k === 'E' ? 'var(--acc)' : 'var(--task)') + '">' + (i.o.time ? esc(t12(i.o.time)) : '—') + '</span><span class="ttl">' + esc(i.o.title) + '</span></button>';
+function miniRow(i, day) {
+  return '<button class="mini" data-' + (i.k === 'E' ? 'ev' : 'tk') + '="' + esc(i.o.id) + '"' + (i.k === 'E' && day ? ' data-on="' + esc(day) + '"' : '') + '><span class="time" style="color:' + (i.k === 'E' ? 'var(--acc)' : 'var(--task)') + '">' + (i.o.time ? esc(t12(i.o.time)) : '—') + '</span><span class="ttl">' + esc(i.o.title) + '</span></button>';
 }
 
 // ---------- Paparan ----------
@@ -306,14 +312,14 @@ function homeHtml() {
   let next = '';
   if (nx) {
     const left = nxDay === T ? mins(nx.time) - mins(hm) : null;
-    next = '<button class="next" data-ev="' + esc(nx.id) + '"><span class="when"><b>' + esc(t12(nx.time)) + '</b><span>' + (left === null ? 'Esok' : left <= 0 ? 'Sekarang' : 'dalam ' + dur(left)) + '</span></span>' +
+    next = '<button class="next" data-ev="' + esc(nx.id) + '" data-on="' + esc(nxDay) + '"><span class="when"><b>' + esc(t12(nx.time)) + '</b><span>' + (left === null ? 'Esok' : left <= 0 ? 'Sekarang' : 'dalam ' + dur(left)) + '</span></span>' +
       '<span class="what"><span class="lbl2">Seterusnya</span><span class="ttl" style="display:block">' + esc(nx.title) + '</span>' + (nx.location ? '<span class="sub">📍 ' + esc(nx.location) + '</span>' : '') + '</span></button>';
   }
   const stat = (cls, n, lbl, go) => '<button class="stat ' + cls + (n ? '' : ' zero') + '" data-go="' + go + '"><b>' + n + '</b><span>' + lbl + '</span></button>';
   let html = '<div class="card hero"><h1>' + nice(T) + '</h1><p>' + (evs.length || tks.length || lates.length ? 'Ringkasan hari anda' : 'Tiada apa dijadualkan hari ini') + '</p><div class="stats">' +
     stat('e', evs.length, 'event hari ini', 'cal') + stat('t', tks.filter(t => !t.done).length, 'task hari ini', 'task') + stat('l', lates.filter(t => !t.done).length, 'task lewat', 'task') + '</div></div>' + next;
   // Garis masa hari ini: event + task bermasa, dengan garis "Sekarang"
-  const tl = evs.map(e => ({ t: e.time, h: evRow(e, { today: true }) })).concat(todo.filter(t => t.time).map(t => ({ t: t.time, h: tkRow(t, false) }))).sort((a, b) => a.t < b.t ? -1 : 1);
+  const tl = evs.map(e => ({ t: e.time, h: evRow(e, { today: true, day: T }) })).concat(todo.filter(t => t.time).map(t => ({ t: t.time, h: tkRow(t, false) }))).sort((a, b) => a.t < b.t ? -1 : 1);
   let line = '', drawn = false;
   tl.forEach(x => { if (!drawn && x.t >= hm) { line += '<div class="nowline">Sekarang ' + esc(t12(hm)) + '</div>'; drawn = true; } line += x.h; });
   if (tl.length && !drawn) line += '<div class="nowline">Sekarang ' + esc(t12(hm)) + '</div>';
@@ -326,7 +332,7 @@ function homeHtml() {
     const k = plus(T, i), it = eventsOn(k).map(o => ({ k: 'E', o: o })).concat(tasksOn(k).filter(t => !t.done).map(o => ({ k: 'T', o: o })));
     if (!it.length) continue;
     it.sort((a, b) => (a.o.time || '99') < (b.o.time || '99') ? -1 : 1);
-    up += '<div class="dayhead">' + (i === 1 ? 'Esok · ' : '') + short(k) + '</div>' + it.map(miniRow).join('');
+    up += '<div class="dayhead">' + (i === 1 ? 'Esok · ' : '') + short(k) + '</div>' + it.map(x => miniRow(x, k)).join('');
   }
   html += '<div class="sec">7 hari akan datang</div><div class="card">' + (up || '<div class="empty">Kosong. Masa untuk rancang sesuatu?</div>') + '</div>';
   return html;
@@ -345,7 +351,7 @@ function calHtml() {
   if (sel) {
     const evs = eventsOn(sel), tks = tasksOn(sel);
     list = '<div class="sec">' + nice(sel) + (sel === d.today ? ' · Hari ini' : '') + '</div><div class="card">' +
-      (evs.length ? '<h2>Event <small>' + evs.length + '</small></h2>' + evs.map(e => evRow(e)).join('') : '') +
+      (evs.length ? '<h2>Event <small>' + evs.length + '</small></h2>' + evs.map(e => evRow(e, { day: sel })).join('') : '') +
       (tks.length ? '<h2 style="margin-top:' + (evs.length ? 12 : 0) + 'px">Task <small>' + tks.length + '</small></h2>' + tks.map(t => tkRow(t, false)).join('') : '') +
       (evs.length || tks.length ? '' : '<div class="empty">Tiada event atau task.</div>') +
       '<div class="adds"><button class="btn soft" data-new="E">+ Event</button><button class="btn soft" data-new="T">+ Task</button></div></div>';
@@ -373,10 +379,11 @@ function taskHtml() {
 }
 
 // ---------- Borang ----------
-function openEd(kind, item, day) {
+function openEd(kind, item, day, on) {
   const d = st.data;
   const base = { kind: kind, id: '', title: '', date: day === undefined ? st.sel : day, time: kind === 'E' ? '09:00' : '', location: '', tag: '', repeat: 'none', repeatLabel: '', reminders: d.defaults.slice(), priority: 'biasa', gcal: false, checklist: [], done: false };
   st.ed = Object.assign(base, item ? JSON.parse(JSON.stringify(item)) : {}, { kind: kind });
+  st.ed.on = on || (item && item.on && item.on[0]) || st.ed.date; // hari ulangan yang dibuka
   st.delArm = false;
   drawEd();
   $('sheet').classList.add('on');
@@ -414,7 +421,30 @@ function drawEd() {
     (e.checklist.length ? '<div class="grp"><div class="fld col"><span class="lbl">☑️ Senarai semak</span><div class="chips">' + e.checklist.map((c, i) => '<button data-cl="' + i + '" aria-pressed="' + c.d + '">' + (c.d ? '☑️ ' : '⬜ ') + esc(c.t) + '</button>').join('') + '</div></div></div><p class="gnote"></p>' : '') +
     '<div class="actions">' + (inTg ? '' : '<button class="btn" data-save>Simpan</button>') +
     (e.id && !isE ? '<button class="btn soft" data-toggle>' + (e.done ? '↩️ Buka semula task' : '✅ Tanda siap') + '</button>' : '') +
-    (e.id && !e.gcal ? '<button class="btn red" data-del>' + (st.delArm ? 'Tekan sekali lagi untuk padam' : '🗑 Padam ' + (isE ? 'event' : 'task')) + '</button>' : '') + '</div>';
+    delHtml(e, isE) + '</div>';
+}
+// Butang padam + kotak pengesahan. Tiada apa dipadam sehingga satu pilihan dalam kotak ditekan.
+function delHtml(e, isE) {
+  if (!e.id || (e.gcal && !del2())) return '';
+  const what = isE ? 'event' : 'task';
+  if (!st.delArm) return '<button class="btn red" data-del>🗑 Padam ' + what + '</button>';
+  const rep = isE && e.repeat && e.repeat !== 'none' && del2();
+  let note = '', btns = '';
+  if (e.gcal) {
+    note = 'Event ini dari Google Calendar.';
+    btns = '<button class="btn solidred" data-delgo="bot">Buang dari bot sahaja</button>' +
+      '<button class="btn soft" data-delgo="google" style="color:var(--red)">Padam di Google Calendar juga</button>' +
+      '<p class="sub" style="margin:0">Buang dari bot: peringatan berhenti, Google Calendar tidak berubah. Padam di Google Calendar: event hilang dari Google Calendar juga, dan tidak boleh dibuat asal di sini.</p>';
+  } else if (rep) {
+    note = 'Event ini berulang (' + esc(e.repeatLabel || e.repeat) + ').';
+    btns = '<button class="btn solidred" data-delgo="one">Padam ' + esc(short(e.on)) + ' sahaja</button>' +
+      '<button class="btn soft" data-delgo="all" style="color:var(--red)">Padam semua ulangan</button>';
+  } else {
+    btns = '<button class="btn solidred" data-delgo="all">Ya, padam</button>';
+  }
+  return '<div class="confirm" id="delBox"><b>Padam ' + what + ' ini?</b><span class="sub">' + esc(e.title) + (note ? '<br>' + note : '') +
+    (isE || e.time ? '<br>Semua peringatan untuk ' + what + ' ini akan berhenti.' : '') + '</span>' + btns +
+    '<button class="btn soft" data-delno>Batal</button></div>';
 }
 function readEd() {
   const e = st.ed, v = id => $(id) ? $(id).value : '';
@@ -457,7 +487,7 @@ $('main').addEventListener('click', async ev => {
   else if (d.mv) moveMonth(Number(d.mv));
   else if (d.go) setTab(d.go);
   else if (d.new) openEd(d.new, null, st.sel);
-  else if (d.ev) openEd('E', st.data.events.find(x => x.id === d.ev));
+  else if (d.ev) openEd('E', st.data.events.find(x => x.id === d.ev), undefined, d.on);
   else if (d.tk) openEd('T', st.data.tasks.find(x => x.id === d.tk));
   else if (d.done) toggleTask(d.done);
   else if (d.rk) openRank(d.rk);
@@ -508,10 +538,12 @@ async function snooze(id, date) {
     toast('⏭ Ditunda ke ' + short(date), { label: 'Batal', fn: () => run('saveTask', Object.assign({}, p, { date: old, repeat: old ? p.repeat : 'none' }), '↩️ Tarikh asal dikembalikan') });
   }
 }
-async function removeItem(kind, id) {
-  if (await run('delete', { kind: kind, id: id })) {
+async function removeItem(kind, id, extra) {
+  if (await run('delete', Object.assign({ kind: kind, id: id }, extra || {}))) {
     haptic('success');
-    toast('🗑 Dipadam', { label: 'Batal', fn: () => run('restore', { kind: kind, id: id }, '↩️ Dipulihkan') });
+    const msg = extra && extra.scope === 'one' ? '🗑 ' + short(extra.day) + ' dipadam' : extra && extra.scope === 'google' ? '🗑 Dipadam dari Google Calendar' : '🗑 Dipadam';
+    if (st.data.undo === false) toast(msg);
+    else toast(msg, { label: 'Batal', fn: () => run('restore', { kind: kind, id: id }, '↩️ Dipulihkan') });
     return true;
   }
   return false;
@@ -633,8 +665,14 @@ $('panel').addEventListener('click', async ev => {
   if ('save' in d) return save();
   if ('toggle' in d) { if (await run(e.done ? 'reopenTask' : 'doneTask', { id: e.id }, e.done ? '↩️ Dibuka semula' : '✅ Siap')) closeEd(); return; }
   if ('del' in d) {
-    if (!st.delArm) { readEd(); st.delArm = true; haptic('warning'); return drawEd(); }
-    if (await removeItem(e.kind, e.id)) closeEd();
+    readEd(); st.delArm = true; haptic('warning'); drawEd();
+    const box = $('delBox'); if (box) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  if ('delno' in d) { readEd(); st.delArm = false; tap(); return drawEd(); }
+  if (d.delgo) {
+    const extra = d.delgo === 'one' ? { scope: 'one', day: e.on } : { scope: d.delgo };
+    if (await removeItem(e.kind, e.id, extra)) closeEd();
   }
 });
 $('panel').addEventListener('change', ev => {
@@ -651,7 +689,8 @@ function demoApi(q) {
     E: [{ id: 'e1', title: 'Lelong Taman Contoh', date: k(0), time: '10:00', repeat: 'none', reminders: [120, 60, 30, 15, 0], tag: 'lelong', location: 'Dewan Lelong' },
         { id: 'e0', title: 'Jumpa client', date: k(0), time: lt, repeat: 'none', reminders: [60, 15, 0], tag: 'client', location: 'Bangsar' },
         { id: 'e2', title: 'Tinjau unit Cheras', date: k(1), time: '15:00', repeat: 'none', reminders: [60, 15, 0], tag: 'lelong', location: 'Cheras' },
-        { id: 'e3', title: 'Mesyuarat pasukan', date: k(-3), time: '09:00', repeat: 'weekly', reminders: [30, 0], tag: '', location: '' }],
+        { id: 'e3', title: 'Mesyuarat pasukan', date: k(-3), time: '09:00', repeat: 'weekly', reminders: [30, 0], tag: '', location: '' },
+        { id: 'e4', title: 'Auction: SOHO (contoh)', date: k(2), time: '11:30', repeat: 'none', reminders: [120, 60, 30, 15, 0], tag: '', location: 'Shah Alam', gcal: true }],
     T: [{ id: 't1', rank: 1, title: 'Bayar bil TNB', date: k(-1), time: '', priority: 'tinggi', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
         { id: 't2', title: 'Hantar dokumen bank', date: k(0), time: '17:00', priority: 'biasa', tag: 'client', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [{ t: 'IC', d: true }, { t: 'Slip gaji', d: false }], done: false },
         { id: 't5', title: 'Semak e-mel bank', date: k(0), time: '', priority: 'biasa', tag: '', repeat: 'none', reminders: [120, 60, 30, 15, 0], checklist: [], done: false },
@@ -668,14 +707,15 @@ function demoApi(q) {
   } else if (q.op === 'doneTask' || q.op === 'reopenTask') db.T.find(x => x.id === q.id).done = q.op === 'doneTask';
   else if (q.op === 'setRank') db.T.find(x => x.id === q.id).rank = q.rank || 0;
   else if (q.op === 'setRanks') Object.keys(q.ranks).forEach(id => { db.T.find(x => x.id === id).rank = q.ranks[id] || 0; });
-  else if (q.op === 'restore') { db[q.kind].push(db.bin[q.id]); delete db.bin[q.id]; }
+  else if (q.op === 'restore') { const b = db.bin[q.id]; if (b.skipOf) { b.skipOf.skip = b.prev; } else db[q.kind].push(b); delete db.bin[q.id]; }
   else if (q.op === 'checkItem') { const c = db.T.find(x => x.id === q.id).checklist[q.i]; c.d = !c.d; }
-  else if (q.op === 'delete') { db.bin = db.bin || {}; db.bin[q.id] = db[q.kind].find(x => x.id === q.id); db[q.kind] = db[q.kind].filter(x => x.id !== q.id); }
+  else if (q.op === 'delete' && q.scope === 'one') { db.bin = db.bin || {}; const o = db.E.find(x => x.id === q.id); db.bin[q.id] = { skipOf: o, prev: (o.skip || []).slice() }; o.skip = (o.skip || []).concat([q.day]); }
+  else if (q.op === 'delete') { db.bin = db.bin || {}; if (q.scope !== 'google') db.bin[q.id] = db[q.kind].find(x => x.id === q.id); db[q.kind] = db[q.kind].filter(x => x.id !== q.id); }
   const from = parse(q.from), to = parse(q.to), lab = r => r === 'none' ? '' : (REP.find(x => x[0] === r) || ['', r])[1];
   const step = (d, r) => { const n = new Date(d); if (r === 'daily') n.setDate(n.getDate() + 1); else if (r === 'weekly') n.setDate(n.getDate() + 7); else if (r === 'monthly') n.setMonth(n.getMonth() + 1); else if (r === 'yearly') n.setFullYear(n.getFullYear() + 1); else do n.setDate(n.getDate() + 1); while (n.getDay() === 0 || n.getDay() === 6); return n; };
-  const events = db.E.map(e => { const on = []; let d = parse(e.date), g = 0; while (d < to && g++ < 400) { if (d >= from) on.push(key(d)); if (e.repeat === 'none') break; d = step(d, e.repeat); } return Object.assign({}, e, { on: on, repeatLabel: lab(e.repeat), gcal: false }); }).filter(e => e.on.length);
+  const events = db.E.map(e => { const on = []; let d = parse(e.date), g = 0; while (d < to && g++ < 400) { if (d >= from && (e.skip || []).indexOf(key(d)) < 0) on.push(key(d)); if (e.repeat === 'none') break; d = step(d, e.repeat); } return Object.assign({}, e, { on: on, repeatLabel: lab(e.repeat), gcal: !!e.gcal }); }).filter(e => e.on.length);
   const tasks = db.T.map(x => Object.assign({}, x, { repeatLabel: lab(x.repeat), checklist: x.checklist.map(c => Object.assign({}, c)), rank: x.rank || 0 }));
-  return new Promise(r => setTimeout(() => r({ ok: true, today: key(t), now: pad(t.getHours()) + ':' + pad(t.getMinutes()), from: q.from, to: q.to, events: events, tasks: tasks, defaults: [120, 60, 30, 15, 0] }), 250));
+  return new Promise(r => setTimeout(() => r({ ok: true, today: key(t), now: pad(t.getHours()) + ':' + pad(t.getMinutes()), from: q.from, to: q.to, events: events, tasks: tasks, defaults: [120, 60, 30, 15, 0], caps: ['del2'], undo: !(q.op === 'delete' && q.scope === 'google') }), 250));
 }
 
 run('list').then(ok => {
