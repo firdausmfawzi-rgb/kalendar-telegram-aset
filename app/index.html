@@ -137,7 +137,7 @@ h2 small{font-weight:500;font-size:13px}
 .fld select{color:var(--link);padding-right:2px}
 .gnote{font-size:13px;color:var(--hint);margin:4px 12px 14px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input:disabled,select:disabled{opacity:.5}
+input:disabled,select:disabled,.btn:disabled{opacity:.5}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--sep);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px;min-height:38px}
 .chips button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
@@ -217,7 +217,7 @@ function toast(msg, act) {
   const t = $('toast');
   t.innerHTML = '<span>' + esc(msg) + '</span>' + (act ? '<button type="button">' + esc(act.label) + '</button>' : '');
   if (act) t.querySelector('button').onclick = () => { t.classList.remove('on'); act.fn(); };
-  t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), act ? 5000 : 2800);
+  t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), Math.max(act ? 5000 : 2800, msg.length * 60)); // mesej panjang kekal lebih lama
 }
 function haptic(kind) { try { tg && tg.HapticFeedback.notificationOccurred(kind); } catch (e) {} }
 function tap() { try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {} }
@@ -429,7 +429,8 @@ function delHtml(e, isE) {
   if (!e.id || (e.gcal && !del2())) return '';
   const what = isE ? 'event' : 'task';
   if (!st.delArm) return '<button class="btn red" data-del>🗑 Padam ' + what + '</button>';
-  const rep = isE && e.repeat && e.repeat !== 'none' && del2();
+  const asal = (isE && st.data.events.find(x => x.id === e.id)) || e; // ikut yang tersimpan, bukan perubahan borang yang belum disimpan
+  const rep = isE && asal.repeat && asal.repeat !== 'none' && del2();
   let note = '', btns = '';
   if (e.gcal) {
     note = 'Event ini dari Google Calendar.';
@@ -437,15 +438,16 @@ function delHtml(e, isE) {
       '<button class="btn soft" data-delgo="google" style="color:var(--red)">Padam di Google Calendar juga</button>' +
       '<p class="sub" style="margin:0">Buang dari bot: peringatan berhenti, Google Calendar tidak berubah. Padam di Google Calendar: event hilang dari Google Calendar juga, dan tidak boleh dibuat asal di sini.</p>';
   } else if (rep) {
-    note = 'Event ini berulang (' + esc(e.repeatLabel || e.repeat) + ').';
+    note = 'Event ini berulang (' + esc(asal.repeatLabel || asal.repeat) + ').';
     btns = '<button class="btn solidred" data-delgo="one">Padam ' + esc(short(e.on)) + ' sahaja</button>' +
       '<button class="btn soft" data-delgo="all" style="color:var(--red)">Padam semua ulangan</button>';
   } else {
     btns = '<button class="btn solidred" data-delgo="all">Ya, padam</button>';
   }
-  return '<div class="confirm" id="delBox"><b>Padam ' + what + ' ini?</b><span class="sub">' + esc(e.title) + (note ? '<br>' + note : '') +
-    (isE || e.time ? '<br>Semua peringatan untuk ' + what + ' ini akan berhenti.' : '') + '</span>' + btns +
+  const kotak = '<div class="confirm" id="delBox"><b>Padam ' + what + ' ini?</b><span class="sub">' + esc(e.title) + (note ? '<br>' + note : '') +
+    (rep ? '<br>Padam satu hari: ulangan lain dan peringatannya kekal.' : isE || e.time ? '<br>Semua peringatan untuk ' + what + ' ini akan berhenti.' : '') + '</span>' + btns +
     '<button class="btn soft" data-delno>Batal</button></div>';
+  return e.memadam ? kotak.replace(/<button /g, '<button disabled ') : kotak; // borang dilukis semula semasa menunggu bot
 }
 function readEd() {
   const e = st.ed, v = id => $(id) ? $(id).value : '';
@@ -454,7 +456,7 @@ function readEd() {
   if ($('fLoc')) e.location = v('fLoc');
 }
 async function save() {
-  if (!st.ed) return;
+  if (!st.ed || st.ed.memadam) return;
   readEd();
   const e = st.ed, isE = e.kind === 'E';
   if (!e.title.trim()) { $('fTitle').focus(); return toast('Tajuk kosong.'); }
@@ -683,14 +685,20 @@ $('panel').addEventListener('click', async ev => {
     return e.done ? go() : askDone(e, go);
   }
   if ('del' in d) {
-    readEd(); st.delArm = true; haptic('warning'); drawEd();
+    readEd(); st.delArm = Date.now(); haptic('warning'); drawEd();
     const box = $('delBox'); if (box) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
+  // Diabaikan: tekanan kedua yang tidak sengaja (kotak masih bergerak di bawah jari), atau bot belum menjawab pilihan pertama
+  if (('delno' in d || d.delgo) && (e.memadam || Date.now() - st.delArm < 500)) return;
   if ('delno' in d) { readEd(); st.delArm = false; tap(); return drawEd(); }
   if (d.delgo) {
     const extra = d.delgo === 'one' ? { scope: 'one', day: e.on } : { scope: d.delgo };
-    if (await removeItem(e.kind, e.id, extra)) closeEd();
+    const teks = b.textContent; e.memadam = true;
+    $('delBox').querySelectorAll('button').forEach(x => { x.disabled = true; }); b.textContent = 'Memadam…';
+    if (await removeItem(e.kind, e.id, extra)) { if (st.ed === e) closeEd(); return; }
+    e.memadam = false; b.textContent = teks;
+    if ($('delBox')) $('delBox').querySelectorAll('button').forEach(x => { x.disabled = false; });
   }
 });
 $('panel').addEventListener('change', ev => {
