@@ -115,6 +115,7 @@ h2 small{font-weight:500;font-size:13px}
 /* Borang */
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.38);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
+#rkSheet{z-index:12}
 .panel{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 12px calc(16px + env(safe-area-inset-bottom))}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--sep);margin:0 auto 8px}
 @media (prefers-reduced-motion:no-preference){.sheet.on .panel{animation:up .22s ease-out}}
@@ -208,7 +209,7 @@ const st = { tab: 'home', y: now0.getFullYear(), m: now0.getMonth(), sel: key(no
 if (tg) {
   tg.ready(); tg.expand();
   try { tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
-  tg.BackButton.onClick(() => closeEd());
+  tg.BackButton.onClick(() => { if (st.ask) closeAsk(); else closeEd(); });
   tg.MainButton.onClick(() => save());
 }
 
@@ -494,10 +495,22 @@ $('main').addEventListener('click', async ev => {
   else if (d.act) openActions(d.act);
 });
 $('main').addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; const pos = ev.target.selectionStart; render(); const q = $('q'); q.focus(); q.setSelectionRange(pos, pos); } });
-// Tick/untick terus pada skrin, kemudian simpan ke bot; jika gagal, dikembalikan
-async function toggleTask(id) {
+// Soalan Ya/Batal sebelum task ditanda siap (Jay selalu tersalah tekan, 27 Dis 2026).
+// Tekanan dalam 0.5 saat pertama diabaikan kerana jari masih di tempat yang sama.
+function askDone(t, yes) {
+  $('rkPanel').innerHTML = '<div class="grab"></div><div class="ph"><h3>Betul task ini sudah siap?</h3></div>' +
+    '<p style="margin:0 4px 14px;overflow-wrap:anywhere">' + esc(t.title) + '</p>' +
+    '<div class="acts"><div class="two"><button class="btn" data-a="yes">✅ Ya, siap</button><button class="btn soft" data-close>❌ Batal</button></div></div>';
+  st.ask = { yes: yes, at: Date.now() };
+  $('rkSheet').classList.add('on'); haptic('warning');
+}
+function closeAsk() { st.ask = null; $('rkSheet').classList.remove('on'); }
+// Tick/untick terus pada skrin, kemudian simpan ke bot; jika gagal, dikembalikan. Tanda siap disahkan dahulu, buka semula tidak.
+async function toggleTask(id, sure) {
   const t = st.data.tasks.find(x => x.id === id);
   if (!t || st.busyIds[id]) return;
+  if (sure && t.done) return; // sudah siap semasa soalan terbuka: jangan buka semula
+  if (!t.done && !sure) return askDone(t, () => toggleTask(id, true));
   if (!st.stay[id]) st.stay[id] = grp(t);
   const was = t.done; t.done = !was; st.busyIds[id] = 1;
   tap(); render();
@@ -550,9 +563,11 @@ async function removeItem(kind, id, extra) {
 }
 $('rkSheet').addEventListener('click', async ev => {
   const sh = $('rkSheet'), b = ev.target.closest('button');
-  if (ev.target === sh || (b && 'close' in b.dataset)) return sh.classList.remove('on');
+  if (st.ask && Date.now() - st.ask.at < 500) return;
+  if (ev.target === sh || (b && 'close' in b.dataset)) return closeAsk();
   if (b && b.dataset.a) {
     const id = sh.dataset.id, a = b.dataset.a;
+    if (a === 'yes') { const k = st.ask; closeAsk(); return k && k.yes(); }
     if (a === 'rank') return openRank(id);
     const date = a === 'pick' ? $('aDate').value : b.dataset.d;
     sh.classList.remove('on');
@@ -663,7 +678,10 @@ $('panel').addEventListener('click', async ev => {
   if (d.rem !== undefined) { readEd(); const n = Number(d.rem), i = e.reminders.indexOf(n); if (i >= 0) e.reminders.splice(i, 1); else e.reminders.push(n); e.reminders.sort((a, b) => b - a); tap(); return drawEd(); }
   if (d.cl !== undefined) { readEd(); if (await run('checkItem', { id: e.id, i: Number(d.cl) })) { const t = st.data.tasks.find(x => x.id === e.id); if (t && st.ed) { st.ed.checklist = t.checklist; drawEd(); } } return; }
   if ('save' in d) return save();
-  if ('toggle' in d) { if (await run(e.done ? 'reopenTask' : 'doneTask', { id: e.id }, e.done ? '↩️ Dibuka semula' : '✅ Siap')) closeEd(); return; }
+  if ('toggle' in d) {
+    const go = async () => { if (await run(e.done ? 'reopenTask' : 'doneTask', { id: e.id }, e.done ? '↩️ Dibuka semula' : '✅ Siap')) closeEd(); };
+    return e.done ? go() : askDone(e, go);
+  }
   if ('del' in d) {
     readEd(); st.delArm = true; haptic('warning'); drawEd();
     const box = $('delBox'); if (box) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
